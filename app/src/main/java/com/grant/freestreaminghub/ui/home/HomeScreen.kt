@@ -1,9 +1,6 @@
 package com.grant.freestreaminghub.ui.home
 
-import com.grant.freestreaminghub.data.Game
-import com.grant.freestreaminghub.data.GameState
 import com.grant.freestreaminghub.HubApp
-import com.grant.freestreaminghub.ui.sports.GameCard
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -111,15 +108,10 @@ fun HomeScreen(
     onBrowseClick: () -> Unit,
     onSettingsClick: () -> Unit,
     onClassicsClick: () -> Unit,
-    onSportsClick: () -> Unit,
     onClassicClick: (ClassicItem, String) -> Unit,
-    onGameClick: (Game) -> Unit,
     viewModel: HomeViewModel = viewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
-    val liveCount by viewModel.liveCount.collectAsStateWithLifecycle()
-    val teamGames by viewModel.teamGames.collectAsStateWithLifecycle()
-    val favs by HubApp.settings.favoriteTeams.collectAsStateWithLifecycle(emptySet())
     // Set by a long-press on a Continue watching card: (title, classic id, streaming key).
     var removing by remember { mutableStateOf<Triple<String, String?, String?>?>(null) }
     HubBackground {
@@ -136,11 +128,7 @@ fun HomeScreen(
                 onItemClick = onItemClick,
                 onClassicClick = onClassicClick,
                 onLongPress = { removing = it },
-                teamGames = teamGames,
-                favs = favs,
-                onGameClick = onGameClick,
-                nav = NavActions(onSearchClick, onBrowseClick, onClassicsClick, onSportsClick, onSettingsClick, onSurprise = { viewModel.surprise()?.let(onItemClick) }),
-                liveCount = liveCount,
+                nav = NavActions(onSearchClick, onBrowseClick, onClassicsClick, onSettingsClick, onSurprise = { viewModel.surprise()?.let(onItemClick) }),
             )
         }
     }
@@ -163,7 +151,6 @@ data class NavActions(
     val onSearch: () -> Unit,
     val onBrowse: () -> Unit,
     val onClassics: () -> Unit,
-    val onSports: () -> Unit,
     val onSettings: () -> Unit,
     val onSurprise: () -> Unit = {},
 )
@@ -175,11 +162,7 @@ private fun HomeContent(
     onItemClick: (TmdbItem) -> Unit,
     onClassicClick: (ClassicItem, String) -> Unit,
     onLongPress: (Triple<String, String?, String?>) -> Unit,
-    teamGames: List<Game>,
-    favs: Set<String>,
-    onGameClick: (Game) -> Unit,
     nav: NavActions,
-    liveCount: Int = 0,
 ) {
     val firstKey = rows.firstOrNull()?.let { r ->
         // Classics are drawn first in a row, so they come first here too.
@@ -199,7 +182,7 @@ private fun HomeContent(
     Box(Modifier.fillMaxSize()) {
         HeroArt(featured?.imageUrl)
         Column(Modifier.fillMaxSize()) {
-            TopBar(nav, focusMemory, liveCount)
+            TopBar(nav, focusMemory)
             HeroText(featured, hasServices)
             // Rows live in the lower part of the screen; the focused row glides to the top of it.
             PositionFocusedItem(parentFraction = 0f, offset = 46.dp) {
@@ -208,16 +191,8 @@ private fun HomeContent(
                     contentPadding = PaddingValues(bottom = 48.dp),
                     verticalArrangement = Arrangement.spacedBy(14.dp),
                 ) {
-                    rows.forEachIndexed { i, row ->
-                        item(key = row.title) {
-                            MediaRow(row, onItemClick, onClassicClick, onLongPress, onFocused = { focused = it }, focusMemory = focusMemory)
-                        }
-                        // Your teams' games today, right under the first row (only when they play).
-                        if (i == 0 && teamGames.isNotEmpty()) {
-                            item(key = "your-teams") {
-                                TeamGamesRow(teamGames, favs, focusMemory, onGameClick, onFocused = { focused = it })
-                            }
-                        }
+                    items(rows, key = { it.title }) { row ->
+                        MediaRow(row, onItemClick, onClassicClick, onLongPress, onFocused = { focused = it }, focusMemory = focusMemory)
                     }
                     item(key = "attribution") {
                         Text(
@@ -264,7 +239,7 @@ private fun HeroArt(url: String?) {
 }
 
 @Composable
-private fun TopBar(nav: NavActions, focusMemory: FocusMemory, liveCount: Int) {
+private fun TopBar(nav: NavActions, focusMemory: FocusMemory) {
     Row(
         modifier = Modifier.fillMaxWidth().padding(start = 56.dp, end = 56.dp, top = 26.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -273,8 +248,6 @@ private fun TopBar(nav: NavActions, focusMemory: FocusMemory, liveCount: Int) {
         Spacer(Modifier.width(20.dp))
         NavItem("Home", onClick = {}, selected = true, modifier = Modifier.rememberFocus("nav-home", focusMemory))
         NavItem("Browse", nav.onBrowse, Modifier.rememberFocus("nav-browse", focusMemory))
-        // The live-game count rides on the Sports tab (one way in, not two).
-        NavItem("Sports", nav.onSports, Modifier.rememberFocus("nav-sports", focusMemory), badge = liveCount.takeIf { it > 0 }?.toString())
         NavItem("Classics", nav.onClassics, Modifier.rememberFocus("nav-classics", focusMemory))
         NavItem("Settings", nav.onSettings, Modifier.rememberFocus("nav-settings", focusMemory))
         Spacer(Modifier.weight(1f))
@@ -285,41 +258,6 @@ private fun TopBar(nav: NavActions, focusMemory: FocusMemory, liveCount: Int) {
         SearchButton(nav.onSearch, Modifier.rememberFocus("nav-search", focusMemory))
     }
 }
-
-/** "Your teams today": today's games for followed teams, as Sports-page score cards. OK opens the game. */
-@Composable
-private fun TeamGamesRow(games: List<Game>, favs: Set<String>, focusMemory: FocusMemory, onGameClick: (Game) -> Unit, onFocused: (Featured) -> Unit) {
-    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Text("\u2605  Your teams today", style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(start = 56.dp))
-        LazyRow(contentPadding = PaddingValues(horizontal = 56.dp, vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(18.dp)) {
-            items(games, key = { it.league.name + it.id }) { g ->
-                GameCard(
-                    g,
-                    favs = favs,
-                    showLeague = true,
-                    modifier = Modifier
-                        .rememberFocus("game-${g.league}-${g.id}", focusMemory)
-                        .onFocusChanged { if (it.isFocused) onFocused(g.toFeatured()) },
-                ) { onGameClick(g) }
-            }
-        }
-    }
-}
-
-/** The hero text for a focused game: "Dodgers at Braves", "MLB · Final · 4-1 · On FS1". */
-private fun Game.toFeatured() = Featured(
-    title = "${away.shortName} at ${home.shortName}",
-    meta = listOfNotNull(
-        league.label,
-        when (state) {
-            GameState.Upcoming -> start?.format(java.time.format.DateTimeFormatter.ofPattern("h:mm a"))
-            else -> "${detail.ifBlank { state.name }} \u00B7 ${away.score ?: 0}\u2013${home.score ?: 0}"
-        },
-        broadcasts.firstOrNull()?.let { "On $it" },
-    ).joinToString("  \u00B7  "),
-    overview = note.orEmpty(),
-    imageUrl = null,
-)
 
 /** Time of day, updated each minute. */
 @Composable

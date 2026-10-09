@@ -1,6 +1,12 @@
-# Free Streaming Hub: instructions for Claude
+# Hub Movies: instructions for Claude
 
-A personal Android TV app for Grant's TCL Google TV: browse and search virtually every movie and show, see everywhere each one is available, and press Play to open it in the right streaming app. Also personalized recommendations and a live sports page. It's a learning project.
+A personal Android TV app: browse and search virtually every movie and show, see everywhere each one is available, and press Play to open it in the right streaming app. Also recommendations from what Grant watches, a watchlist, and public-domain Classics that play in-app. It's a learning project.
+
+**Split from Free Streaming Hub on 2026-10-08.** The sports half (scores, picks, live streams, Multi-View) became Hub Sports in `C:\Dev\projects\FreeStreamingHub`. This project is the movies & TV half:
+- Folder `C:\Dev\projects\HubMovies`, applicationId `com.grant.hubmovies` (Kotlin package/namespace still `com.grant.freestreaminghub`), app name "Hub Movies".
+- Local git only: no GitHub remote yet (ask Grant before creating one). Don't push.
+- Not installed on the TV: test on the emulator only, until Grant says otherwise.
+- `local.properties` must be copied in by Grant (needs `TMDB_READ_TOKEN`; optional `STREAMING_API_KEY`/`STREAMING_API_SOURCE`). Until then, build with `ANDROID_HOME=C:\Dev\Android\Sdk` set.
 
 The full plan, phases, and current Status are in the plan file:
 @tv-app-plan.md

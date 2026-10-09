@@ -97,7 +97,7 @@ fun NavItem(label: String, onClick: () -> Unit, modifier: Modifier = Modifier, s
         Column(Modifier.padding(horizontal = 14.dp, vertical = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(label, style = MaterialTheme.typography.titleMedium)
-                // A small red count, e.g. live games on the Sports tab.
+                // An optional small red count next to the label.
                 badge?.let {
                     Spacer(Modifier.width(6.dp))
                     Text(

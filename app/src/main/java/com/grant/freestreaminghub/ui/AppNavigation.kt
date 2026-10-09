@@ -14,10 +14,6 @@ import com.grant.freestreaminghub.ui.detail.DetailScreen
 import com.grant.freestreaminghub.ui.home.HomeScreen
 import com.grant.freestreaminghub.ui.search.SearchScreen
 import com.grant.freestreaminghub.ui.settings.SettingsScreen
-import com.grant.freestreaminghub.ui.sports.LivePlayerScreen
-import com.grant.freestreaminghub.ui.sports.MultiViewPlayerScreen
-import com.grant.freestreaminghub.ui.sports.GameScreen
-import com.grant.freestreaminghub.ui.sports.SportsScreen
 import kotlinx.serialization.Serializable
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -40,22 +36,7 @@ object BrowseRoute
 object SettingsRoute
 
 @Serializable
-object SportsRoute
-
-@Serializable
 object ClassicsRoute
-
-/** A live stream from the Sports page's feed (looked up by id, so the stream URL stays out of the route). */
-@Serializable
-data class LiveStreamRoute(val eventId: String)
-
-/** One game's page (situation, stats, Play). [league] is a League enum name; [id] is ESPN's event id. */
-@Serializable
-data class GameRoute(val league: String, val id: String)
-
-/** Multi-View: 2–4 live streams from the feed at once. [eventIds] are comma-separated, in box order. */
-@Serializable
-data class MultiViewRoute(val eventIds: String)
 
 @Serializable
 /** [queue]: ids of the films to auto-play after this one, joined with "|". */
@@ -92,26 +73,8 @@ fun AppNavigation() {
                 onBrowseClick = { navController.navigate(BrowseRoute) },
                 onSettingsClick = { navController.navigate(SettingsRoute) },
                 onClassicsClick = { navController.navigate(ClassicsRoute) },
-                onSportsClick = { navController.navigate(SportsRoute) },
                 onClassicClick = { item, queue -> navController.navigate(ClassicRoute(item.id, queue)) },
-                onGameClick = { navController.navigate(GameRoute(it.league.name, it.id)) },
             )
-        }
-        composable<SportsRoute> {
-            SportsScreen(
-                onGame = { navController.navigate(GameRoute(it.league.name, it.id)) },
-                onPlayStream = { navController.navigate(LiveStreamRoute(it.id)) },
-                onMultiView = { events -> navController.navigate(MultiViewRoute(events.joinToString(",") { it.id })) },
-            )
-        }
-        composable<GameRoute> {
-            GameScreen(onPlayStream = { navController.navigate(LiveStreamRoute(it.id)) })
-        }
-        composable<MultiViewRoute> { entry ->
-            MultiViewPlayerScreen(entry.toRoute<MultiViewRoute>().eventIds, onExit = { navController.popBackStack() })
-        }
-        composable<LiveStreamRoute> { entry ->
-            LivePlayerScreen(entry.toRoute<LiveStreamRoute>().eventId, onExit = { navController.popBackStack() })
         }
         composable<ClassicsRoute> {
             ClassicsScreen(onItemClick = { item, queue -> navController.navigate(ClassicRoute(item.id, queue)) })
@@ -132,7 +95,7 @@ fun AppNavigation() {
             SettingsScreen()
         }
         composable<SearchRoute> {
-            SearchScreen(onItemClick = openDetail, onGameClick = { navController.navigate(GameRoute(it.league.name, it.id)) })
+            SearchScreen(onItemClick = openDetail)
         }
         composable<DetailRoute> {
             DetailScreen(onItemClick = openDetail)

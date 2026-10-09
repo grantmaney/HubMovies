@@ -81,6 +81,7 @@ Each phase ends with something that works, checked on the emulator during develo
 - Optional real AI recommendations (would need a paid API)
 
 ## Status (update after every session)
+- **2026-10-08: split.** This project is now **Hub Movies** (movies & TV only; sports code removed: Sports/Game pages, live streams, Multi-View, betting, teams, feed sync script). Sports continues as Hub Sports in `C:\Dev\projects\FreeStreamingHub`. Not on the TV; local git only; Grant copies `local.properties` in. Entries below are history from before the split.
 - **Current phase:** All phases (1–9) built. Overnight cleanup session 2026-10-07/08 (Sports overhaul, smaller UI), emulator only; nothing installed on the TV yet.
 - **Next step:** Grant reviews on the TV (`./gradlew installRelease` with ANDROID_SERIAL set to the TV), especially Display size and a live game; then decide what's next
 - **Done (latest first):**

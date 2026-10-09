@@ -2,8 +2,6 @@ package com.grant.freestreaminghub.ui.search
 
 import com.grant.freestreaminghub.HubApp
 import androidx.compose.foundation.lazy.itemsIndexed
-import com.grant.freestreaminghub.data.Game
-import com.grant.freestreaminghub.ui.sports.GameCard
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.grid.GridItemSpan
@@ -55,19 +53,16 @@ import com.grant.freestreaminghub.ui.theme.Hub
 @Composable
 fun SearchScreen(
     onItemClick: (TmdbItem) -> Unit,
-    onGameClick: (Game) -> Unit,
     viewModel: SearchViewModel = viewModel(),
 ) {
     val query by viewModel.query.collectAsStateWithLifecycle()
     val state by viewModel.state.collectAsStateWithLifecycle()
-    val games by viewModel.games.collectAsStateWithLifecycle()
-    val favs by HubApp.settings.favoriteTeams.collectAsStateWithLifecycle(emptySet())
 
     // Lets the keyboard's Search key jump straight to the first result.
     val firstResultFocus = remember { FocusRequester() }
     // Brings focus back to the poster you opened when you press Back from its detail page.
     val focusMemory = rememberFocusMemory()
-    val hasResults = (state as? SearchUiState.Results)?.items?.isNotEmpty() == true || games.isNotEmpty()
+    val hasResults = (state as? SearchUiState.Results)?.items?.isNotEmpty() == true
 
     Column(
         modifier = Modifier
@@ -83,11 +78,11 @@ fun SearchScreen(
         )
 
         when (val s = state) {
-            SearchUiState.Idle -> Hint("Type a movie, TV show, or team.")
+            SearchUiState.Idle -> Hint("Type a movie or TV show.")
             SearchUiState.Loading -> Hint("Searching…")
             is SearchUiState.Error -> Hint("Couldn't search: ${s.message}")
             is SearchUiState.Results ->
-                if (s.items.isEmpty() && games.isEmpty()) {
+                if (s.items.isEmpty()) {
                     Hint("Nothing found for \"${s.query}\".")
                 } else {
                     LazyVerticalGrid(
@@ -96,28 +91,6 @@ fun SearchScreen(
                         horizontalArrangement = Arrangement.spacedBy(16.dp),
                         verticalArrangement = Arrangement.spacedBy(20.dp),
                     ) {
-                        // A team name: its games today and tomorrow first.
-                        if (games.isNotEmpty()) {
-                            item(key = "games", span = { GridItemSpan(maxLineSpan) }) {
-                                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                    Text("Games", style = MaterialTheme.typography.titleLarge)
-                                    // Side padding leaves room for the focused card to grow without clipping.
-                                    LazyRow(contentPadding = PaddingValues(horizontal = 12.dp, vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(18.dp)) {
-                                        itemsIndexed(games, key = { _, it -> it.league.name + it.id }) { i, g ->
-                                            GameCard(
-                                                g,
-                                                favs = favs,
-                                                showLeague = true,
-                                                modifier = Modifier
-                                                    .rememberFocus("game-${g.league}-${g.id}", focusMemory)
-                                                    // The Search key lands on the game when the query is a team.
-                                                    .then(if (i == 0) Modifier.focusRequester(firstResultFocus) else Modifier),
-                                            ) { onGameClick(g) }
-                                        }
-                                    }
-                                }
-                            }
-                        }
                         itemsIndexed(s.items, key = { _, it -> "${it.mediaType}-${it.id}" }) { index, item ->
                             PosterCard(
                                 item = item,
@@ -126,7 +99,7 @@ fun SearchScreen(
                                     .fillMaxWidth()
                                     .aspectRatio(2f / 3f)
                                     .rememberFocus("${item.mediaType}-${item.id}", focusMemory)
-                                    .then(if (index == 0 && games.isEmpty()) Modifier.focusRequester(firstResultFocus) else Modifier),
+                                    .then(if (index == 0) Modifier.focusRequester(firstResultFocus) else Modifier),
                             )
                         }
                     }

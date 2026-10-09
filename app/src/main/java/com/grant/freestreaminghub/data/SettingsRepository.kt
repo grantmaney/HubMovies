@@ -37,8 +37,6 @@ data class PlaybackPrefs(
     val uiSounds: Boolean = true,
     /** Size of the whole interface (not a playback setting, but it lives on the same Settings page). */
     val displaySize: DisplaySize = DisplaySize.Standard,
-    /** Sportsbook lines and picks on the Sports and game pages. */
-    val showBetting: Boolean = true,
 )
 
 /** One of the viewer's streaming services, as TMDB lists it. */
@@ -61,18 +59,6 @@ class SettingsRepository(private val context: Context) {
     private val captionBgKey = stringPreferencesKey("caption_background")
     private val uiSoundsKey = booleanPreferencesKey("ui_sounds")
     private val displaySizeKey = stringPreferencesKey("display_size")
-    private val bettingKey = booleanPreferencesKey("show_betting")
-    private val teamsKey = stringSetPreferencesKey("favorite_teams")
-
-    /** Teams the viewer follows on the Sports page, by full name (e.g. "San Diego Padres"). */
-    val favoriteTeams: Flow<Set<String>> = context.dataStore.data.map { it[teamsKey].orEmpty() }
-
-    suspend fun setFavoriteTeam(team: String, follow: Boolean) {
-        context.dataStore.edit { p ->
-            val current = p[teamsKey].orEmpty()
-            p[teamsKey] = if (follow) current + team else current - team
-        }
-    }
 
     val playback: Flow<PlaybackPrefs> = context.dataStore.data.map(::readPlayback)
 
@@ -87,7 +73,6 @@ class SettingsRepository(private val context: Context) {
             p[captionBgKey] = n.captionBackground.name
             p[uiSoundsKey] = n.uiSounds
             p[displaySizeKey] = n.displaySize.name
-            p[bettingKey] = n.showBetting
         }
     }
 
@@ -106,7 +91,6 @@ class SettingsRepository(private val context: Context) {
             captionBackground = CaptionBackground.entries.firstOrNull { it.name == p[captionBgKey] } ?: d.captionBackground,
             uiSounds = p[uiSoundsKey] ?: d.uiSounds,
             displaySize = DisplaySize.entries.firstOrNull { it.name == p[displaySizeKey] } ?: d.displaySize,
-            showBetting = p[bettingKey] ?: d.showBetting,
         )
     }
 

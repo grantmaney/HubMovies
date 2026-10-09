@@ -20,7 +20,6 @@ val streamingApiSource: String = localProps.getProperty("STREAMING_API_SOURCE", 
 // Optional: personal TheSportsDB key. Blank = TheSportsDB's public free key (Sports.kt).
 // Optional: URL of a live-stream playlist (extended M3U) for the Sports page's "Live streams" rows.
 // Treated like a key: it can carry an access token, so it's never logged. Escaped for the Java string.
-val sportsStreamFeedUrl: String = localProps.getProperty("SPORTS_STREAM_FEED_URL", "").trim()
     .replace("\\", "\\\\").replace("\"", "\\\"")
 
 android {
@@ -30,7 +29,8 @@ android {
     }
 
     defaultConfig {
-        applicationId = "com.grant.freestreaminghub"
+        // Its own identity, so it installs alongside Hub Sports (com.grant.freestreaminghub).
+        applicationId = "com.grant.hubmovies"
         minSdk = 28
         targetSdk = 37
         versionCode = 1
@@ -41,7 +41,6 @@ android {
         buildConfigField("String", "TMDB_READ_TOKEN", "\"$tmdbReadToken\"")
         buildConfigField("String", "STREAMING_API_KEY", "\"$streamingApiKey\"")
         buildConfigField("String", "STREAMING_API_SOURCE", "\"$streamingApiSource\"")
-        buildConfigField("String", "SPORTS_STREAM_FEED_URL", "\"$sportsStreamFeedUrl\"")
     }
 
     buildTypes {
