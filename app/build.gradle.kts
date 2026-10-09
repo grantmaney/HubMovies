@@ -17,10 +17,6 @@ val tmdbReadToken: String = localProps.getProperty("TMDB_READ_TOKEN", "").trim()
 val streamingApiKey: String = localProps.getProperty("STREAMING_API_KEY", "").trim()
 // "direct" = key from developers.movieofthenight.com; "rapidapi" = key from rapidapi.com.
 val streamingApiSource: String = localProps.getProperty("STREAMING_API_SOURCE", "direct").trim()
-// Optional: personal TheSportsDB key. Blank = TheSportsDB's public free key (Sports.kt).
-// Optional: URL of a live-stream playlist (extended M3U) for the Sports page's "Live streams" rows.
-// Treated like a key: it can carry an access token, so it's never logged. Escaped for the Java string.
-    .replace("\\", "\\\\").replace("\"", "\\\"")
 
 android {
     namespace = "com.grant.freestreaminghub"
