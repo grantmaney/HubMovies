@@ -4,7 +4,7 @@ A personal Android TV app: browse and search virtually every movie and show, see
 
 **Split from Free Streaming Hub on 2026-10-08.** The sports half (scores, picks, live streams, Multi-View) became Hub Sports in `C:\Dev\projects\FreeStreamingHub`. This project is the movies & TV half:
 - Folder `C:\Dev\projects\HubMovies`, applicationId `com.grant.hubmovies` (Kotlin package/namespace still `com.grant.freestreaminghub`), app name "Hub Movies".
-- Local git only: no GitHub remote yet (ask Grant before creating one). Don't push.
+- GitHub: private repo grantmaney/HubMovies (created 2026-10-09). Commit and push as usual.
 - Not installed on the TV: test on the emulator only, until Grant says otherwise.
 - `local.properties` must be copied in by Grant (needs `TMDB_READ_TOKEN`; optional `STREAMING_API_KEY`/`STREAMING_API_SOURCE`). Until then, build with `ANDROID_HOME=C:\Dev\Android\Sdk` set.
 
