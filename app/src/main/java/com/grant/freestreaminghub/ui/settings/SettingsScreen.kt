@@ -70,12 +70,12 @@ import com.grant.freestreaminghub.ui.components.SoundFx
 import com.grant.freestreaminghub.ui.theme.Hub
 
 private val LogoShape = RoundedCornerShape(14.dp)
-private val SelectedGreen = Hub.Mint
+private val SelectedAccent = Hub.Mint
 
 private enum class Section(val title: String) { Services("My services"), Playback("Display & playback"), About("About") }
 
 @Composable
-fun SettingsScreen(viewModel: SettingsViewModel = viewModel()) {
+fun SettingsScreen(onShowTour: () -> Unit = {}, viewModel: SettingsViewModel = viewModel()) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val playback by viewModel.playback.collectAsStateWithLifecycle()
     var section by rememberSaveable { mutableStateOf(Section.Services) }
@@ -105,7 +105,7 @@ fun SettingsScreen(viewModel: SettingsViewModel = viewModel()) {
                     is SettingsUiState.Ready -> ServicesGrid(s.services, viewModel::toggle, viewModel::detectInstalled)
                 }
                 Section.Playback -> PlaybackSettings(playback, viewModel::updatePlayback, Modifier.padding(start = 24.dp))
-                Section.About -> About()
+                Section.About -> About(onShowTour)
             }
         }
     }
@@ -237,27 +237,28 @@ private fun ServicesGrid(
 
 /** Credits for every data source the app uses (TMDB's terms require its notice). */
 @Composable
-private fun About() {
+private fun About(onShowTour: () -> Unit) {
     Column(
         Modifier.padding(start = 24.dp, top = 40.dp, end = 48.dp).widthIn(max = 680.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         Text("About", style = MaterialTheme.typography.headlineSmall)
-        Text("Free Streaming Hub · version ${BuildConfig.VERSION_NAME}", style = MaterialTheme.typography.titleSmall, color = Hub.TextDim)
+        Text("Hub Movies · version ${BuildConfig.VERSION_NAME}", style = MaterialTheme.typography.titleSmall, color = Hub.TextDim)
         Spacer(Modifier.height(6.dp))
         listOf(
             "Movie and TV data from TMDB (themoviedb.org). This product uses the TMDB API but is not endorsed or certified by TMDB.",
             "Where-to-watch data from JustWatch, via TMDB.",
             "Exact play links from the Streaming Availability API by Movie of the Night.",
             "Classic films and captions from the Internet Archive (archive.org). Public domain.",
-            "Scores, schedules and game data from ESPN (espn.com). Team logos © their teams.",
             "Font: Manrope (SIL Open Font License).",
             "Streaming titles play in their own apps. This app doesn't host or stream paid content.",
         ).forEach { Text(it, style = MaterialTheme.typography.bodyMedium, color = Hub.TextFaint) }
+        Spacer(Modifier.height(12.dp))
+        com.grant.freestreaminghub.ui.components.SecondaryButton("Show the welcome tour", onShowTour)
     }
 }
 
-/** A service logo you can switch on/off. Selected = green ring and a check badge. */
+/** A service logo you can switch on/off. Selected = accent ring and a check badge. */
 @Composable
 private fun ServiceToggle(choice: ServiceChoice, onClick: () -> Unit, modifier: Modifier = Modifier) {
     // Fills its grid cell; the logo stays a fixed size in the middle.
@@ -270,14 +271,12 @@ private fun ServiceToggle(choice: ServiceChoice, onClick: () -> Unit, modifier: 
             modifier = modifier.size(80.dp).onFocusChanged { if (it.isFocused) SoundFx.move() },
             shape = CardDefaults.shape(LogoShape),
             scale = CardDefaults.scale(focusedScale = 1.12f),
-            // Selected = green ring, focused = white ring (green when it's also selected).
+            // Selected = accent ring, focused = white ring (accent when it's also selected).
             border = CardDefaults.border(
-                border = if (choice.selected) Border(BorderStroke(4.dp, SelectedGreen), shape = LogoShape) else Border.None,
-                focusedBorder = Border(BorderStroke(4.dp, if (choice.selected) SelectedGreen else Color.White), shape = LogoShape),
+                border = if (choice.selected) Border(BorderStroke(4.dp, SelectedAccent), shape = LogoShape) else Border.None,
+                focusedBorder = Border(BorderStroke(4.dp, if (choice.selected) SelectedAccent else Color.White), shape = LogoShape),
             ),
-            glow = CardDefaults.glow(
-                focusedGlow = Glow(elevationColor = Color.White.copy(alpha = 0.35f), elevation = 12.dp),
-            ),
+            glow = CardDefaults.glow(focusedGlow = Glow.None),
         ) {
             Box(Modifier.fillMaxSize()) {
                 AsyncImage(
@@ -289,21 +288,21 @@ private fun ServiceToggle(choice: ServiceChoice, onClick: () -> Unit, modifier: 
                 if (choice.selected) {
                     Text(
                         "✓",
-                        color = Color.White,
+                        color = Hub.Ink,
                         fontSize = 13.sp,
                         textAlign = TextAlign.Center,
                         modifier = Modifier
                             .align(Alignment.TopEnd)
                             .padding(5.dp)
                             .size(22.dp)
-                            .background(SelectedGreen, CircleShape)
+                            .background(SelectedAccent, CircleShape)
                             .padding(top = 1.dp),
                     )
                 }
             }
         }
         if (choice.installed) {
-            Text("INSTALLED", color = Hub.Cyan, fontSize = 10.sp, modifier = Modifier.padding(top = 6.dp))
+            Text("Installed", color = Hub.TextFaint, fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp))
         }
         Text(
             text = choice.provider.name,

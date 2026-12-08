@@ -94,7 +94,7 @@ class HomeViewModel : ViewModel() {
             classics = open.map { ClassicItem(it.id, it.title, it.year) },
             progress = open.associate { it.id to it.fraction },
             items = full(started.map { it.title }),
-            badges = started.associate { "${it.title.mediaType}-${it.title.id}" to (it.episodeLabel ?: "CONTINUE") },
+            badges = started.associate { "${it.title.mediaType}-${it.title.id}" to (it.episodeLabel ?: "Continue") },
         )
     }
 
@@ -212,7 +212,7 @@ class HomeViewModel : ViewModel() {
             }.getOrNull()
         }
         val free = async {
-            runCatching { HomeRow("Free to watch", Discover.page(DiscoverFilters(freeOnly = true)).items, badge = "FREE") }
+            runCatching { HomeRow("Free to watch", Discover.page(DiscoverFilters(freeOnly = true)).items, badge = "Free") }
                 .getOrNull()
         }
         val fy = forYou.await()

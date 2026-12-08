@@ -6,7 +6,8 @@ import android.media.SoundPool
 import com.grant.freestreaminghub.R
 
 /**
- * Small UI sounds (generated for this app, see res/raw/sfx_*.wav). SoundPool keeps short clips
+ * Small UI sounds: Sports LIVE's quiet set (made by its scripts/make_theme_sounds.py, copied to
+ * res/raw/sfx_*.wav): soft, short and well under a film's sound. SoundPool keeps short clips
  * in memory and plays them with almost no delay, which is what makes focus sounds feel crisp.
  * Turned on or off in Settings > Playback > UI sounds.
  */
@@ -43,15 +44,15 @@ object SoundFx {
         pool?.play(id, volume, volume, 1, 0, 1f)
     }
 
-    /** Focus moved. Throttled so holding an arrow doesn't machine-gun. */
+    /** Focus moved. Throttled so holding an arrow is a soft patter, not a machine gun. */
     fun move() {
         val now = System.currentTimeMillis()
-        if (now - lastMove < 55) return
+        if (now - lastMove < 90) return
         lastMove = now
-        play(move, 0.7f)
+        play(move)
     }
 
     fun select() = play(select)
-    fun back() = play(back, 0.8f)
-    fun tick() = play(tick, 0.6f)
+    fun back() = play(back)
+    fun tick() = play(tick)
 }

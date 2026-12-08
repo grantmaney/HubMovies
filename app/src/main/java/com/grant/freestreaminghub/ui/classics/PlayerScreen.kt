@@ -471,7 +471,7 @@ private fun Player(
                         .padding(start = 64.dp, end = 64.dp, top = 160.dp, bottom = 30.dp),
                 ) {
                     // (Shadowed text below stays readable over bright film frames.)
-                    Text(listOfNotNull("CLASSIC", item.year).joinToString("  ·  "), style = MaterialTheme.typography.labelSmall, color = Color.White.copy(alpha = 0.6f))
+                    Text(listOfNotNull("Classic", item.year).joinToString("  ·  "), style = MaterialTheme.typography.labelSmall, color = Color.White.copy(alpha = 0.6f))
                     Text(
                         item.title,
                         style = MaterialTheme.typography.headlineLarge,
@@ -663,7 +663,7 @@ private fun InfoPanel(
         horizontalArrangement = Arrangement.spacedBy(40.dp),
     ) {
         Column(Modifier.weight(1f)) {
-            Text("ABOUT", style = MaterialTheme.typography.labelSmall, color = Color.White.copy(alpha = 0.5f))
+            Text("About", style = MaterialTheme.typography.labelSmall, color = Color.White.copy(alpha = 0.5f))
             Text(
                 description.ifBlank { "No description available." },
                 style = MaterialTheme.typography.bodyMedium,
@@ -675,14 +675,14 @@ private fun InfoPanel(
         }
         Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
             if (hasCaptions) {
-                Text("SUBTITLES", style = MaterialTheme.typography.labelSmall, color = Color.White.copy(alpha = 0.5f))
+                Text("Subtitles", style = MaterialTheme.typography.labelSmall, color = Color.White.copy(alpha = 0.5f))
                 Row(horizontalArrangement = Arrangement.spacedBy(22.dp)) {
                     // The panel opens on the current choice.
                     PanelOption("Off", selected = !captionsOn, modifier = if (!captionsOn) Modifier.focusRequester(firstFocus) else Modifier, onClick = { if (captionsOn) onToggleCaptions() }, onInteract = onInteract)
                     PanelOption("English", selected = captionsOn, modifier = if (captionsOn) Modifier.focusRequester(firstFocus) else Modifier, onClick = { if (!captionsOn) onToggleCaptions() }, onInteract = onInteract)
                 }
             }
-            Text("SPEED", style = MaterialTheme.typography.labelSmall, color = Color.White.copy(alpha = 0.5f))
+            Text("Speed", style = MaterialTheme.typography.labelSmall, color = Color.White.copy(alpha = 0.5f))
             Row(horizontalArrangement = Arrangement.spacedBy(22.dp)) {
                 Speeds.forEachIndexed { i, s ->
                     PanelOption(

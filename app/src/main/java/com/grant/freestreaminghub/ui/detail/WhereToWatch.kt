@@ -152,7 +152,7 @@ private fun ChoiceRow(choice: WatchChoice, text: String, isBest: Boolean, onClic
             Text(
                 text = text,
                 style = MaterialTheme.typography.titleMedium,
-                // Your services stand out in mint, like the green ticks elsewhere.
+                // Your services stand out in the accent, like the ticks elsewhere.
                 color = when {
                     focused -> Color.Unspecified
                     choice.option != WatchOption.Subscription -> Color.Unspecified
@@ -164,7 +164,7 @@ private fun ChoiceRow(choice: WatchChoice, text: String, isBest: Boolean, onClic
                 modifier = Modifier.weight(1f),
             )
             if (isBest) {
-                Badge("BEST", color = if (focused) Hub.Ink else Hub.Mint, textColor = if (focused) Hub.Text else Hub.Ink)
+                Badge("Best", color = if (focused) Hub.Ink else Hub.Mint, textColor = if (focused) Hub.Text else Hub.Ink)
             }
         }
     }

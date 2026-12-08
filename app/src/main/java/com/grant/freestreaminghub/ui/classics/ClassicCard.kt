@@ -53,7 +53,7 @@ fun ClassicCard(
     modifier: Modifier = Modifier,
     progress: Float? = null,
     onLongClick: (() -> Unit)? = null,
-    /** "PLAY HERE" tag; off on the Classics page, where every film plays here. */
+    /** "Plays here" tag; off on the Classics page, where every film plays here. */
     showBadge: Boolean = true,
 ) {
     Card(
@@ -88,7 +88,7 @@ fun ClassicCard(
                     ProgressBar(progress, Modifier.fillMaxWidth().padding(top = 6.dp))
                 }
             }
-            if (showBadge) Badge("PLAY HERE", Modifier.align(Alignment.TopStart).padding(7.dp), color = Hub.Cyan)
+            if (showBadge) Badge("Plays here", Modifier.align(Alignment.TopStart).padding(7.dp), color = Hub.Text)
         }
     }
 }

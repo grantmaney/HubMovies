@@ -14,6 +14,7 @@ import com.grant.freestreaminghub.ui.detail.DetailScreen
 import com.grant.freestreaminghub.ui.home.HomeScreen
 import com.grant.freestreaminghub.ui.search.SearchScreen
 import com.grant.freestreaminghub.ui.settings.SettingsScreen
+import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -92,7 +93,11 @@ fun AppNavigation() {
             BrowseScreen(onItemClick = openDetail)
         }
         composable<SettingsRoute> {
-            SettingsScreen()
+            SettingsScreen(onShowTour = {
+                // Home shows the tour again when the flag is off.
+                com.grant.freestreaminghub.HubApp.appScope.launch { com.grant.freestreaminghub.HubApp.settings.setTourSeen(false) }
+                navController.popBackStack(HomeRoute, inclusive = false)
+            })
         }
         composable<SearchRoute> {
             SearchScreen(onItemClick = openDetail)

@@ -173,9 +173,7 @@ private fun EpisodeCard(episode: TmdbEpisode, onClick: () -> Unit, onFocused: ()
             border = CardDefaults.border(
                 focusedBorder = Border(BorderStroke(3.dp, Color.White), shape = StillShape),
             ),
-            glow = CardDefaults.glow(
-                focusedGlow = Glow(elevationColor = Color.White.copy(alpha = 0.3f), elevation = 12.dp),
-            ),
+            glow = CardDefaults.glow(focusedGlow = Glow.None),
         ) {
             AsyncImage(
                 model = TmdbImages.still(episode.stillPath),

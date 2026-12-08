@@ -59,6 +59,14 @@ class SettingsRepository(private val context: Context) {
     private val captionBgKey = stringPreferencesKey("caption_background")
     private val uiSoundsKey = booleanPreferencesKey("ui_sounds")
     private val displaySizeKey = stringPreferencesKey("display_size")
+    private val tourSeenKey = booleanPreferencesKey("tour_seen")
+
+    /** Whether the first-start tour has been shown (Settings > About shows it again). */
+    val tourSeen: Flow<Boolean> = context.dataStore.data.map { it[tourSeenKey] ?: false }
+
+    suspend fun setTourSeen(seen: Boolean) {
+        context.dataStore.edit { it[tourSeenKey] = seen }
+    }
 
     val playback: Flow<PlaybackPrefs> = context.dataStore.data.map(::readPlayback)
 

@@ -83,6 +83,9 @@ import androidx.compose.ui.unit.sp
 import com.grant.freestreaminghub.ui.components.SoundFx
 import com.grant.freestreaminghub.ui.components.Shimmer
 import androidx.compose.animation.core.Animatable
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import kotlinx.coroutines.launch
 
 /** What the hero area shows: the focused title's art and text. */
 private data class Featured(val title: String, val meta: String, val overview: String, val imageUrl: String?)
@@ -131,6 +134,18 @@ fun HomeScreen(
                 nav = NavActions(onSearchClick, onBrowseClick, onClassicsClick, onSettingsClick, onSurprise = { viewModel.surprise()?.let(onItemClick) }),
             )
         }
+    }
+    // First start: the tour, over a loaded Home (starts as "seen" so it never flashes up).
+    val tourSeen by HubApp.settings.tourSeen.collectAsStateWithLifecycle(initialValue = true)
+    var tourStep by rememberSaveable { mutableIntStateOf(0) }
+    if (!tourSeen && state is HomeUiState.Success) {
+        val finish = { HubApp.appScope.launch { HubApp.settings.setTourSeen(true) }; tourStep = 0 }
+        TourCard(
+            index = tourStep.coerceIn(0, TourSteps.lastIndex),
+            onStep = { tourStep = it },
+            onPickServices = { finish(); onSettingsClick() },
+            onSkip = { finish() },
+        )
     }
     removing?.let { (title, classicId, key) ->
         GetAppDialog(
@@ -245,7 +260,7 @@ private fun TopBar(nav: NavActions, focusMemory: FocusMemory) {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Wordmark()
-        Spacer(Modifier.width(20.dp))
+        Spacer(Modifier.width(32.dp))
         NavItem("Home", onClick = {}, selected = true, modifier = Modifier.rememberFocus("nav-home", focusMemory))
         NavItem("Browse", nav.onBrowse, Modifier.rememberFocus("nav-browse", focusMemory))
         NavItem("Classics", nav.onClassics, Modifier.rememberFocus("nav-classics", focusMemory))
@@ -325,7 +340,7 @@ private fun HeroText(featured: Featured?, hasServices: Boolean) {
     ) {
         if (featured == null) return@Column
         Text(featured.title, style = MaterialTheme.typography.displaySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        Text(featured.meta, style = MaterialTheme.typography.titleSmall, color = Hub.Cyan)
+        Text(featured.meta, style = MaterialTheme.typography.titleSmall, color = Hub.Violet)
         Text(
             featured.overview,
             style = MaterialTheme.typography.bodyMedium,

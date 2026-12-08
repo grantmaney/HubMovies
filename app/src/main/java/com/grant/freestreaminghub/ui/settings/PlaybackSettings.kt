@@ -53,11 +53,11 @@ fun PlaybackSettings(prefs: PlaybackPrefs, onChange: ((PlaybackPrefs) -> Playbac
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         Text("Display & playback", style = MaterialTheme.typography.headlineSmall, modifier = Modifier.padding(bottom = 8.dp))
-        GroupLabel("GENERAL")
+        GroupLabel("General")
         SettingRow("Display size", "How big text and posters are on the TV", value = prefs.displaySize.label) { onChange { it.copy(displaySize = it.displaySize.next()) } }
         SettingRow("UI sounds", "Soft clicks as you move and select", on = prefs.uiSounds) { onChange { it.copy(uiSounds = !it.uiSounds) } }
         SettingRow("Auto-play next classic", "Counts down 5 seconds after a film ends", on = prefs.autoplayNext) { onChange { it.copy(autoplayNext = !it.autoplayNext) } }
-        GroupLabel("CAPTIONS (CLASSICS)")
+        GroupLabel("Captions (classics)")
         CaptionPreview(prefs)
         SettingRow("Captions", on = prefs.captionsOn) { onChange { it.copy(captionsOn = !it.captionsOn) } }
         SettingRow("Size", value = prefs.captionSize.label) { onChange { it.copy(captionSize = it.captionSize.next()) } }
@@ -68,7 +68,7 @@ fun PlaybackSettings(prefs: PlaybackPrefs, onChange: ((PlaybackPrefs) -> Playbac
 
 @Composable
 private fun GroupLabel(text: String) {
-    Text(text, style = MaterialTheme.typography.labelSmall, color = Hub.TextFaint, modifier = Modifier.padding(top = 14.dp, bottom = 2.dp))
+    Text(text, style = MaterialTheme.typography.labelMedium, color = Hub.TextFaint, modifier = Modifier.padding(top = 14.dp, bottom = 2.dp))
 }
 
 private inline fun <reified T : Enum<T>> T.next(): T {

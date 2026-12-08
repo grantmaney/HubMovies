@@ -1,6 +1,8 @@
 package com.grant.freestreaminghub.ui.components
 
 import androidx.compose.animation.core.animateFloat
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -36,39 +38,57 @@ import androidx.compose.ui.unit.sp
 import androidx.tv.material3.Button
 import androidx.tv.material3.ButtonDefaults
 import androidx.tv.material3.ClickableSurfaceDefaults
-import androidx.tv.material3.Glow
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
+import com.grant.freestreaminghub.ui.theme.Backdrop
 import com.grant.freestreaminghub.ui.theme.Hub
+import com.grant.freestreaminghub.ui.theme.Manrope
 
-/** Full-screen background: ink with a faint violet glow top-left and cyan glow bottom-right. */
+/** Full-screen background: the floodlit night (see Backdrop) behind the content. */
 @Composable
 fun HubBackground(modifier: Modifier = Modifier, content: @Composable BoxScope.() -> Unit) {
-    Box(
-        modifier = modifier
-            .fillMaxSize()
-            .background(Hub.Ink)
-            .drawBehind {
-                drawCircle(
-                    Brush.radialGradient(listOf(Hub.Violet.copy(alpha = 0.16f), Color.Transparent), center = Offset(0f, 0f), radius = size.width * 0.55f),
-                    radius = size.width * 0.55f, center = Offset(0f, 0f),
-                )
-                drawCircle(
-                    Brush.radialGradient(listOf(Hub.Cyan.copy(alpha = 0.08f), Color.Transparent), center = Offset(size.width, size.height), radius = size.width * 0.5f),
-                    radius = size.width * 0.5f, center = Offset(size.width, size.height),
-                )
-            },
-        content = content,
-    )
+    Box(modifier = modifier.fillMaxSize().background(Hub.Ink)) {
+        Backdrop()
+        content()
+    }
 }
 
-/** The "hub" wordmark: bold, with a gradient dot. */
+/**
+ * The Hub Movies logo, Sports LIVE's sibling: the play mark (amber dot where Sports LIVE has its
+ * red live dot) and "Hub Movies" in bold white. No colored tag: white "Hub" next to an orange
+ * pill would look like another site's logo.
+ */
 @Composable
 fun Wordmark(modifier: Modifier = Modifier) {
-    Row(modifier, verticalAlignment = Alignment.Bottom) {
-        Text("hub", style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.ExtraBold, letterSpacing = (-1).sp), color = Hub.Text)
-        Box(Modifier.padding(start = 3.dp, bottom = 9.dp).width(9.dp).height(9.dp).background(Hub.Accent, CircleShape))
+    Row(modifier, verticalAlignment = Alignment.CenterVertically) {
+        LogoMark(Modifier.size(26.dp))
+        Spacer(Modifier.width(10.dp))
+        Text(
+            "Hub Movies",
+            style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.ExtraBold, letterSpacing = (-0.5).sp),
+            color = Hub.Text,
+        )
+    }
+}
+
+/** The logo's mark (as in the app icon, scripts/make_logo.py): a play triangle with an amber dot at its top right. */
+@Composable
+fun LogoMark(modifier: Modifier = Modifier, color: Color = Hub.Text, dot: Color = Hub.Violet) {
+    Canvas(modifier) {
+        val s = size.width
+        val h = s * 0.62f
+        val cx = s * 0.47f
+        val cy = s * 0.55f
+        val path = androidx.compose.ui.graphics.Path().apply {
+            moveTo(cx - h * 0.40f, cy - h / 2)
+            lineTo(cx - h * 0.40f, cy + h / 2)
+            lineTo(cx + h * 0.48f, cy)
+            close()
+        }
+        drawPath(path, color)
+        drawPath(path, color, style = androidx.compose.ui.graphics.drawscope.Stroke(width = h * 0.12f, join = androidx.compose.ui.graphics.StrokeJoin.Round))
+        drawCircle(dot, s * 0.11f, Offset(s * 0.80f, s * 0.20f))
     }
 }
 
@@ -122,7 +142,7 @@ fun PrimaryButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifi
     Button(
         onClick = { SoundFx.select(); onClick() },
         modifier = modifier.onFocusChanged { if (it.isFocused) SoundFx.move() },
-        shape = ButtonDefaults.shape(RoundedCornerShape(50)),
+        shape = ButtonDefaults.shape(RoundedCornerShape(50.dp)),
         colors = ButtonDefaults.colors(
             // Unfocused: a slightly brighter glass than secondary buttons, so it still reads as
             // the main action. Only the focused button turns white.
@@ -132,20 +152,23 @@ fun PrimaryButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifi
             focusedContentColor = Hub.Ink,
         ),
         scale = ButtonDefaults.scale(focusedScale = 1.06f),
-        glow = ButtonDefaults.glow(focusedGlow = Glow(Hub.Violet.copy(alpha = 0.5f), 18.dp)),
         contentPadding = PaddingValues(horizontal = 28.dp, vertical = 12.dp),
     ) { Text(text, style = MaterialTheme.typography.titleMedium, maxLines = 1, softWrap = false) }
 }
 
-/** Secondary action: dark glass pill that turns white when focused. */
+/**
+ * Secondary action: dark glass pill that turns white when focused. [primary] gives it the main
+ * action's brighter glass, so one button can switch roles without being swapped for another one,
+ * which would drop the focus.
+ */
 @Composable
-fun SecondaryButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
+fun SecondaryButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, primary: Boolean = false) {
     Button(
         onClick = { SoundFx.select(); onClick() },
         modifier = modifier.onFocusChanged { if (it.isFocused) SoundFx.move() },
-        shape = ButtonDefaults.shape(RoundedCornerShape(50)),
+        shape = ButtonDefaults.shape(RoundedCornerShape(50.dp)),
         colors = ButtonDefaults.colors(
-            containerColor = Hub.Text.copy(alpha = 0.12f),
+            containerColor = Hub.Text.copy(alpha = if (primary) 0.22f else 0.12f),
             contentColor = Hub.Text,
             focusedContainerColor = Hub.Text,
             focusedContentColor = Hub.Ink,
@@ -164,12 +187,12 @@ fun SectionTitle(text: String, modifier: Modifier = Modifier, subtitle: String? 
     }
 }
 
-/** Small rounded label used on posters ("FREE", "97% MATCH"). */
+/** Small tag on posters ("Free", "Continue"). 12sp, sentence case: readable from the couch. */
 @Composable
 fun Badge(text: String, modifier: Modifier = Modifier, color: Color = Hub.Gold, textColor: Color = Hub.Ink) {
     Text(
         text,
-        style = TextStyle(fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 0.6.sp),
+        style = TextStyle(fontFamily = Manrope, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.2.sp),
         color = textColor,
         modifier = modifier.background(color, RoundedCornerShape(6.dp)).padding(horizontal = 7.dp, vertical = 3.dp),
     )

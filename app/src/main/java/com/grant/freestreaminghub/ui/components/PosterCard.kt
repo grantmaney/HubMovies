@@ -24,6 +24,7 @@ import coil3.compose.AsyncImage
 import com.grant.freestreaminghub.data.TmdbImages
 import com.grant.freestreaminghub.data.TmdbItem
 import com.grant.freestreaminghub.ui.theme.Hub
+import com.grant.freestreaminghub.ui.theme.litEdge
 import androidx.compose.ui.focus.onFocusChanged
 
 val CardShape = RoundedCornerShape(12.dp)
@@ -32,12 +33,13 @@ val CardShape = RoundedCornerShape(12.dp)
 @Composable
 fun hubCardBorder() = CardDefaults.border(focusedBorder = Border(BorderStroke(2.5.dp, Hub.Text), shape = CardShape))
 
+/** Focused cards get no colored glow: the white ring and the lift already say "you're here". */
 @Composable
-fun hubCardGlow() = CardDefaults.glow(focusedGlow = Glow(elevationColor = Hub.Violet.copy(alpha = 0.55f), elevation = 20.dp))
+fun hubCardGlow() = CardDefaults.glow(focusedGlow = Glow.None)
 
 /**
- * A focusable poster. When focused it zooms, gets a crisp white edge, and glows violet.
- * [badge] adds a label (e.g. "FREE"); [progress] (0..1) adds a progress bar along the bottom.
+ * A focusable poster. When focused it lifts and gets a crisp white edge (no glow).
+ * [badge] adds a label (e.g. "Free"); [progress] (0..1) adds a progress bar along the bottom.
  */
 @Composable
 fun PosterCard(
@@ -57,7 +59,7 @@ fun PosterCard(
         border = hubCardBorder(),
         glow = hubCardGlow(),
     ) {
-        Box(Modifier.fillMaxSize().background(Hub.Surface), contentAlignment = Alignment.Center) {
+        Box(Modifier.fillMaxSize().background(Hub.Surface).litEdge(), contentAlignment = Alignment.Center) {
             // Under the image, so it shows while loading or when there's no poster.
             Text(
                 item.displayTitle,
