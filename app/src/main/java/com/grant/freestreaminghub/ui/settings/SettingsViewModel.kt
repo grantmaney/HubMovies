@@ -84,8 +84,7 @@ class SettingsViewModel : ViewModel() {
 
     private fun isInstalled(p: WatchProvider): Boolean {
         val pkg = StreamingApps.appFor(p.name)?.packageName ?: return false
-        val pm = HubApp.appContext.packageManager
-        return (pm.getLeanbackLaunchIntentForPackage(pkg) ?: pm.getLaunchIntentForPackage(pkg)) != null
+        return com.grant.freestreaminghub.ui.detail.AppLauncher.isInstalled(pkg)
     }
 
     fun toggle(provider: WatchProvider, selected: Boolean) {

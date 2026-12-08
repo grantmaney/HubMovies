@@ -1,6 +1,5 @@
 package com.grant.freestreaminghub.data
 
-import android.content.Context
 import com.grant.freestreaminghub.BuildConfig
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -142,10 +141,10 @@ object Availability {
 
     /** Links for a title, or null if no key is set or the request fails (callers then open the app). */
     // Disk and network work runs on the IO thread pool so the UI never waits on it.
-    suspend fun links(context: Context, mediaType: String, tmdbId: Int): TitleLinks? = withContext(Dispatchers.IO) {
+    suspend fun links(mediaType: String, tmdbId: Int): TitleLinks? = withContext(Dispatchers.IO) {
         if (!isConfigured) return@withContext null
         val type = if (mediaType == "tv") "tv" else "movie"
-        val file = File(context.cacheDir, "availability/$type-$tmdbId.json")
+        val file = File(com.grant.freestreaminghub.HubApp.cacheDir, "availability/$type-$tmdbId.json")
         val text = if (file.exists() && System.currentTimeMillis() - file.lastModified() < CACHE_MS) {
             file.readText()
         } else {

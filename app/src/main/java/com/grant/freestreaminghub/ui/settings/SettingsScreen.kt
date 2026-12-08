@@ -214,7 +214,8 @@ private fun ServicesGrid(
                     color = Hub.TextDim,
                     fontSize = 15.sp,
                 )
-                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 10.dp)) {
+                // Only the TV can see which apps are installed (the PC opens websites instead).
+                if (com.grant.freestreaminghub.ui.detail.AppLauncher.canDetectApps) Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 10.dp)) {
                     SecondaryButton("Detect from this TV", onDetect)
                     Spacer(Modifier.width(16.dp))
                     Text(

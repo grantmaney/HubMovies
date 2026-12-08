@@ -176,9 +176,9 @@ object ClassicPosters {
 object Captions {
     private val client = okhttp3.OkHttpClient()
 
-    suspend fun localFile(context: android.content.Context, id: String, url: String): java.io.File? =
+    suspend fun localFile(id: String, url: String): java.io.File? =
         kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-            val file = java.io.File(context.cacheDir, "captions/$id.srt")
+            val file = java.io.File(com.grant.freestreaminghub.HubApp.cacheDir, "captions/$id.srt")
             if (file.exists() && file.length() > 0) return@withContext file
             runCatching {
                 val raw = client.newCall(okhttp3.Request.Builder().url(url).build()).execute().use { it.body.string() }

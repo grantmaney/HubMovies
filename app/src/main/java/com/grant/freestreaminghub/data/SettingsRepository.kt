@@ -1,12 +1,11 @@
 package com.grant.freestreaminghub.data
 
-import android.content.Context
+import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
-import androidx.datastore.preferences.preferencesDataStore
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 
@@ -42,14 +41,11 @@ data class PlaybackPrefs(
 /** One of the viewer's streaming services, as TMDB lists it. */
 data class MyService(val id: Int, val name: String, val logoPath: String?)
 
-// One DataStore file for the whole app ("settings.preferences_pb" in the app's private storage).
-private val Context.dataStore by preferencesDataStore(name = "settings")
-
 /**
  * Small settings saved on the TV with Jetpack DataStore. Reads are Flows, so screens update
  * automatically when a setting changes (e.g. Home adds a row as soon as you pick a service).
  */
-class SettingsRepository(private val context: Context) {
+class SettingsRepository(private val store: DataStore<Preferences>) {
 
     private val servicesKey = stringSetPreferencesKey("my_services")
     private val autoplayKey = booleanPreferencesKey("autoplay_next")
@@ -62,16 +58,16 @@ class SettingsRepository(private val context: Context) {
     private val tourSeenKey = booleanPreferencesKey("tour_seen")
 
     /** Whether the first-start tour has been shown (Settings > About shows it again). */
-    val tourSeen: Flow<Boolean> = context.dataStore.data.map { it[tourSeenKey] ?: false }
+    val tourSeen: Flow<Boolean> = store.data.map { it[tourSeenKey] ?: false }
 
     suspend fun setTourSeen(seen: Boolean) {
-        context.dataStore.edit { it[tourSeenKey] = seen }
+        store.edit { it[tourSeenKey] = seen }
     }
 
-    val playback: Flow<PlaybackPrefs> = context.dataStore.data.map(::readPlayback)
+    val playback: Flow<PlaybackPrefs> = store.data.map(::readPlayback)
 
     suspend fun updatePlayback(change: (PlaybackPrefs) -> PlaybackPrefs) {
-        context.dataStore.edit { p ->
+        store.edit { p ->
             val cur = readPlayback(p)
             val n = change(cur)
             p[autoplayKey] = n.autoplayNext
@@ -85,7 +81,7 @@ class SettingsRepository(private val context: Context) {
     }
 
     /** The services the viewer subscribes to, as picked in Settings. */
-    val myServices: Flow<List<MyService>> = context.dataStore.data.map { prefs ->
+    val myServices: Flow<List<MyService>> = store.data.map { prefs ->
         prefs[servicesKey].orEmpty().mapNotNull(::decode).sortedBy { it.name.lowercase() }
     }
 
@@ -103,7 +99,7 @@ class SettingsRepository(private val context: Context) {
     }
 
     suspend fun setService(service: MyService, selected: Boolean) {
-        context.dataStore.edit { prefs ->
+        store.edit { prefs ->
             val current = prefs[servicesKey].orEmpty().filterNot { decode(it)?.id == service.id }.toSet()
             prefs[servicesKey] = if (selected) current + encode(service) else current
         }

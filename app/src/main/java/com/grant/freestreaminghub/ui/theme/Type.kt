@@ -1,30 +1,9 @@
 package com.grant.freestreaminghub.ui.theme
 
-import androidx.compose.ui.text.ExperimentalTextApi
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.Font
-import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.font.FontVariation
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 import androidx.tv.material3.Typography
-import com.grant.freestreaminghub.R
-
-/**
- * Manrope (SIL Open Font License), bundled in res/font. It's a "variable" font: one file holds
- * every weight, and each Font below picks one.
- */
-@OptIn(ExperimentalTextApi::class)
-private fun manrope(weight: FontWeight) =
-    Font(R.font.manrope, weight, variationSettings = FontVariation.Settings(FontVariation.weight(weight.weight)))
-
-val Manrope = FontFamily(
-    manrope(FontWeight.Normal),
-    manrope(FontWeight.Medium),
-    manrope(FontWeight.SemiBold),
-    manrope(FontWeight.Bold),
-    manrope(FontWeight.ExtraBold),
-)
 
 private fun style(size: Int, weight: FontWeight, line: Int = (size * 1.3).toInt(), spacing: Double = 0.0) =
     TextStyle(fontFamily = Manrope, fontSize = size.sp, fontWeight = weight, lineHeight = line.sp, letterSpacing = spacing.sp)

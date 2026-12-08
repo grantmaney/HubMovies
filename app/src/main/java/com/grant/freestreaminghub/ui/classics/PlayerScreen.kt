@@ -1,6 +1,5 @@
 package com.grant.freestreaminghub.ui.classics
 
-import android.net.Uri
 import androidx.activity.compose.BackHandler
 import androidx.annotation.OptIn
 import androidx.compose.animation.AnimatedVisibility
@@ -60,10 +59,8 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.SavedStateHandle
@@ -72,15 +69,6 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
-import androidx.media3.common.C
-import androidx.media3.common.MediaItem
-import androidx.media3.common.MediaMetadata
-import androidx.media3.common.MimeTypes
-import androidx.media3.common.Player
-import androidx.media3.common.util.UnstableApi
-import androidx.media3.exoplayer.ExoPlayer
-import androidx.media3.ui.AspectRatioFrameLayout
-import androidx.media3.ui.PlayerView
 import androidx.navigation.toRoute
 import androidx.tv.material3.ClickableSurfaceDefaults
 import androidx.tv.material3.MaterialTheme
@@ -119,15 +107,14 @@ import androidx.compose.ui.graphics.graphicsLayer
 import com.grant.freestreaminghub.ui.components.SoundFx
 import java.time.LocalTime
 import java.time.format.DateTimeFormatter
-import androidx.media3.common.text.CueGroup
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextAlign
 import com.grant.freestreaminghub.ui.theme.Manrope
 import androidx.compose.ui.graphics.lerp
 import kotlinx.coroutines.flow.first
 
-/** What's loaded in the player: the film, its local caption file, and what's queued after it. */
-data class NowPlaying(val detail: ClassicDetail, val captions: Uri?, val startMs: Long, val queue: List<String>)
+/** What's loaded in the player: the film, its local caption file (.srt), and what's queued after it. */
+data class NowPlaying(val detail: ClassicDetail, val captions: java.io.File?, val startMs: Long, val queue: List<String>)
 
 class PlayerViewModel(savedStateHandle: SavedStateHandle) : ViewModel() {
     private val route = savedStateHandle.toRoute<PlayerRoute>()
@@ -158,7 +145,7 @@ class PlayerViewModel(savedStateHandle: SavedStateHandle) : ViewModel() {
                     if (queue.isNotEmpty()) load(queue.first(), 0, queue.drop(1)) else _error.value = "This film has no playable video."
                     return@launch
                 }
-                val cc = d.captionsUrl?.let { Captions.localFile(HubApp.appContext, id, it) }?.let(Uri::fromFile)
+                val cc = d.captionsUrl?.let { Captions.localFile(id, it) }
                 _now.value = NowPlaying(d, cc, startMs, queue)
                 _nextTitle.value = null
                 queue.firstOrNull()?.let { next ->
@@ -217,7 +204,6 @@ fun PlayerScreen(onExit: () -> Unit, viewModel: PlayerViewModel = viewModel()) {
 private val Speeds = listOf(0.75f, 1f, 1.25f, 1.5f, 2f)
 private val ClockFmt = DateTimeFormatter.ofPattern("h:mm a")
 
-@OptIn(UnstableApi::class)
 @Composable
 private fun Player(
     now: NowPlaying,
@@ -227,34 +213,10 @@ private fun Player(
     onToggleCaptions: () -> Unit,
     onExit: () -> Unit,
 ) {
-    val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
     val item = now.detail.item
-    val player = remember {
-        ExoPlayer.Builder(context).build().apply {
-            val media = MediaItem.Builder()
-                .setUri(now.detail.videoUrl)
-                .setMediaMetadata(MediaMetadata.Builder().setTitle(item.title).build())
-                .apply {
-                    now.captions?.let {
-                        setSubtitleConfigurations(
-                            listOf(
-                                MediaItem.SubtitleConfiguration.Builder(it)
-                                    .setMimeType(MimeTypes.APPLICATION_SUBRIP)
-                                    .setLanguage("en")
-                                    .setSelectionFlags(C.SELECTION_FLAG_DEFAULT)
-                                    .build(),
-                            ),
-                        )
-                    }
-                }
-                .build()
-            setMediaItem(media)
-            if (now.startMs > 0) seekTo(now.startMs)
-            prepare()
-            playWhenReady = true
-        }
-    }
+    // ExoPlayer on the TV, VLC on the PC (VideoPlayers.kt in each app).
+    val player = rememberVideoPlayer(now)
 
     // ---- State the overlay reads ----
     var position by remember { mutableLongStateOf(0L) }
@@ -284,7 +246,7 @@ private fun Player(
     fun save() {
         // Read the player on the main thread (ExoPlayer requires it); only the numbers go to the background save.
         val pos = player.currentPosition
-        val dur = player.duration.coerceAtLeast(0)
+        val dur = player.duration
         if (pos > 0) HubApp.appScope.launch { HubApp.library.saveProgress(item.id, item.title, pos, dur, item.year) }
     }
 
@@ -330,16 +292,17 @@ private fun Player(
     }
 
     DisposableEffect(player) {
-        val listener = object : Player.Listener {
+        player.listener = object : VideoPlayer.Listener {
             override fun onIsPlayingChanged(isPlaying: Boolean) { playing = isPlaying }
-            override fun onCues(cueGroup: CueGroup) { cues = cueGroup.cues.mapNotNull { it.text?.toString()?.trim()?.takeIf(String::isNotEmpty) } }
-            override fun onPlaybackStateChanged(state: Int) {
-                buffering = state == Player.STATE_BUFFERING
-                ended = state == Player.STATE_ENDED
-                if (ended) save()
+            override fun onCues(lines: List<String>) { cues = lines }
+            override fun onState(isBuffering: Boolean, isEnded: Boolean) {
+                buffering = isBuffering
+                if (isEnded != ended) {
+                    ended = isEnded
+                    if (isEnded) save()
+                }
             }
         }
-        player.addListener(listener)
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_PAUSE) {
                 player.pause()
@@ -349,7 +312,7 @@ private fun Player(
         lifecycleOwner.lifecycle.addObserver(observer)
         onDispose {
             lifecycleOwner.lifecycle.removeObserver(observer)
-            player.removeListener(listener)
+            player.listener = null
             save()
             player.release()
         }
@@ -360,7 +323,7 @@ private fun Player(
         var ticks = 0
         while (true) {
             position = player.currentPosition
-            duration = player.duration.coerceAtLeast(0)
+            duration = player.duration
             if (++ticks % 20 == 0 && player.isPlaying) save()
             if (controlsVisible && !panelOpen && player.isPlaying && scrubTarget == null &&
                 System.currentTimeMillis() - lastInteraction > 5_000
@@ -432,20 +395,7 @@ private fun Player(
                 }
             },
     ) {
-        AndroidView(
-            modifier = Modifier.fillMaxSize(),
-            factory = { ctx ->
-                PlayerView(ctx).apply {
-                    this.player = player
-                    useController = false // Our own Compose controls below.
-                    resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FIT
-                    keepScreenOn = true
-                    isFocusable = false
-                }
-            },
-            // PlayerView's own caption layer stays hidden; Captions() below draws them.
-            update = { view -> view.subtitleView?.visibility = android.view.View.GONE },
-        )
+        VideoSurface(player, Modifier.fillMaxSize())
 
         if (buffering && !ended) Spinner(Modifier.align(Alignment.Center))
 
@@ -504,7 +454,7 @@ private fun Player(
                             speed = speed,
                             firstFocus = panelFocus,
                             onToggleCaptions = { onToggleCaptions(); SoundFx.select() },
-                            onSpeed = { s -> speed = s; player.setPlaybackSpeed(s); SoundFx.select() },
+                            onSpeed = { s -> speed = s; player.setSpeed(s); SoundFx.select() },
                             onUp = { panelOpen = false; SoundFx.move() },
                             onInteract = ::poke,
                         )

@@ -27,7 +27,6 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -65,8 +64,6 @@ import androidx.tv.material3.MaterialTheme
 import java.util.Locale
 import com.grant.freestreaminghub.ui.theme.Hub
 import androidx.compose.runtime.saveable.rememberSaveable
-import android.content.Intent
-import androidx.core.net.toUri
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.foundation.lazy.items
@@ -84,7 +81,6 @@ import androidx.compose.animation.core.tween
 @Composable
 fun DetailScreen(onItemClick: (TmdbItem) -> Unit = {}, viewModel: DetailViewModel = viewModel()) {
     val state by viewModel.state.collectAsStateWithLifecycle()
-    val context = LocalContext.current
     // Set when a service can't be opened, which shows the "get the app" dialog.
     var problem by remember { mutableStateOf<LaunchResult?>(null) }
     val links by viewModel.links.collectAsStateWithLifecycle()
@@ -93,9 +89,9 @@ fun DetailScreen(onItemClick: (TmdbItem) -> Unit = {}, viewModel: DetailViewMode
     val play: (WatchProvider, SaOption?, Pair<Int, Int>?) -> Unit = { provider, option, episode ->
         val title = (state as? DetailUiState.Success)?.detail?.displayTitle
         val result = when {
-            option != null -> AppLauncher.openLink(context, provider, option.playLink)
+            option != null -> AppLauncher.openLink(provider, option.playLink)
             // No exact link: try the app's own search for the title, else just open the app.
-            else -> title?.let { AppLauncher.openSearch(context, provider, it) } ?: AppLauncher.open(context, provider)
+            else -> title?.let { AppLauncher.openSearch(provider, it) } ?: AppLauncher.open(provider)
         }
         if (result == LaunchResult.Opened) {
             viewModel.recordStarted(provider.name, episode?.first, episode?.second)
@@ -131,14 +127,14 @@ fun DetailScreen(onItemClick: (TmdbItem) -> Unit = {}, viewModel: DetailViewMode
                     "Install it from Google Play, then come back and try again."
             },
             confirmLabel = "Get it on Google Play",
-            onConfirm = { problem = null; AppLauncher.openStorePage(context, p.app.packageName) },
+            onConfirm = { problem = null; AppLauncher.openStorePage(p.app.packageName) },
             onDismiss = { problem = null },
         )
         is LaunchResult.UnknownApp -> GetAppDialog(
             title = "Find ${p.provider.name}",
             message = "We don't know which TV app plays ${p.provider.name} yet. Search Google Play for it?",
             confirmLabel = "Search Google Play",
-            onConfirm = { problem = null; AppLauncher.searchStore(context, p.provider.name) },
+            onConfirm = { problem = null; AppLauncher.searchStore(p.provider.name) },
             onDismiss = { problem = null },
         )
         else -> Unit
@@ -154,7 +150,6 @@ private fun DetailContent(
     onItemClick: (TmdbItem) -> Unit,
 ) {
     val detail = state.detail
-    val context = LocalContext.current
     val selectedSeason by viewModel.selectedSeason.collectAsStateWithLifecycle()
     val episodes by viewModel.episodes.collectAsStateWithLifecycle()
     val myServices by HubApp.settings.myServices.collectAsStateWithLifecycle(initialValue = emptyList())
@@ -265,7 +260,7 @@ private fun DetailContent(
                         }
                         // Takes focus itself only when there's no Play button.
                         WatchlistButton(onWatchlist, focusFirst = bestProvider == null && resume == null, onClick = viewModel::toggleWatchlist)
-                        detail.trailerKey?.let { key -> SecondaryButton("\u25B6  Trailer", { openTrailer(context, key) }) }
+                        detail.trailerKey?.let { key -> SecondaryButton("\u25B6  Trailer", { AppLauncher.openTrailer(key) }) }
                     }
                 }
                 item(key = "where") {
@@ -312,14 +307,6 @@ private fun DetailContent(
             }
         }
     }
-}
-
-/** Opens the official trailer in the YouTube app (or anything that handles YouTube links). */
-private fun openTrailer(context: android.content.Context, key: String) {
-    val uri = "https://www.youtube.com/watch?v=$key".toUri()
-    val tv = Intent(Intent.ACTION_VIEW, uri).setPackage("com.google.android.youtube.tv").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-    val any = Intent(Intent.ACTION_VIEW, uri).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-    runCatching { context.startActivity(tv) }.recoverCatching { context.startActivity(any) }
 }
 
 /** Round headshots with name and role. Not clickable (yet), so it's read-only. */

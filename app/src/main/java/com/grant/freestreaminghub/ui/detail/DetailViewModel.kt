@@ -152,7 +152,7 @@ class DetailViewModel(savedStateHandle: SavedStateHandle) : ViewModel() {
                     val loaded = detail.await()
                     // Exact links load in the background; Play works (opening the app) until they arrive.
                     if (_links.value == null) {
-                        viewModelScope.launch { _links.value = Availability.links(HubApp.appContext, route.mediaType, route.id) }
+                        viewModelScope.launch { _links.value = Availability.links(route.mediaType, route.id) }
                     }
                     // Start TV shows on season 1 (or the first listed if there's no season 1).
                     if (isTv) loaded.defaultSeason()?.let { selectSeason(it) }

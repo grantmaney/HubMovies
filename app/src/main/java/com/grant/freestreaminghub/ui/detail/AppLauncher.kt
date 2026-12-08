@@ -1,9 +1,9 @@
 package com.grant.freestreaminghub.ui.detail
 
 import android.content.ActivityNotFoundException
-import android.content.Context
 import android.content.Intent
 import androidx.core.net.toUri
+import com.grant.freestreaminghub.HubApp
 import com.grant.freestreaminghub.data.StreamingApps
 import com.grant.freestreaminghub.data.TvApp
 import com.grant.freestreaminghub.data.WatchProvider
@@ -20,17 +20,22 @@ sealed interface LaunchResult {
 /**
  * Opens streaming apps with Android "intents" (messages asking the system to start something).
  * [open] starts the app; [openLink] goes straight to a movie or episode when we have its link.
+ * (desktop/ has a Windows version with the same functions that opens websites instead.)
  */
 object AppLauncher {
+    private val context get() = HubApp.appContext
 
-    fun open(context: Context, provider: WatchProvider): LaunchResult {
+    /** The TV can see which apps are installed (Settings > Detect from this TV). */
+    const val canDetectApps = true
+
+    fun open(provider: WatchProvider): LaunchResult {
         val app = StreamingApps.appFor(provider.name) ?: return LaunchResult.UnknownApp(provider)
         val pm = context.packageManager
         // TV apps register a "leanback" launch intent; fall back to the regular one.
         val intent = pm.getLeanbackLaunchIntentForPackage(app.packageName)
             ?: pm.getLaunchIntentForPackage(app.packageName)
             ?: return LaunchResult.NotInstalled(provider, app)
-        return if (start(context, intent)) LaunchResult.Opened else LaunchResult.NotInstalled(provider, app)
+        return if (start(intent)) LaunchResult.Opened else LaunchResult.NotInstalled(provider, app)
     }
 
     /**
@@ -38,15 +43,15 @@ object AppLauncher {
      * The intent is pinned to that app's package, so it never falls into a browser. If the app
      * can't handle the link, it falls back to just opening the app.
      */
-    fun openLink(context: Context, provider: WatchProvider, url: String): LaunchResult {
+    fun openLink(provider: WatchProvider, url: String): LaunchResult {
         val app = StreamingApps.appFor(provider.name) ?: return LaunchResult.UnknownApp(provider)
-        if (!isInstalled(context, app.packageName)) return LaunchResult.NotInstalled(provider, app)
+        if (!isInstalled(app.packageName)) return LaunchResult.NotInstalled(provider, app)
         val intent = Intent(Intent.ACTION_VIEW, tvLink(url).toUri()).setPackage(app.packageName)
-        if (intent.resolveActivity(context.packageManager) != null && start(context, intent)) return LaunchResult.Opened
-        return open(context, provider)
+        if (intent.resolveActivity(context.packageManager) != null && start(intent)) return LaunchResult.Opened
+        return open(provider)
     }
 
-    private fun isInstalled(context: Context, pkg: String): Boolean = try {
+    fun isInstalled(pkg: String): Boolean = try {
         context.packageManager.getPackageInfo(pkg, 0)
         true
     } catch (e: Exception) {
@@ -58,25 +63,31 @@ object AppLauncher {
      * in. Only works for apps that accept a search request from another app (on Grant's TV that's
      * Hulu). Returns null when the app doesn't support it, so the caller can just open the app.
      */
-    fun openSearch(context: Context, provider: WatchProvider, title: String): LaunchResult? {
+    fun openSearch(provider: WatchProvider, title: String): LaunchResult? {
         val app = StreamingApps.appFor(provider.name) ?: return null
         val intent = Intent(Intent.ACTION_SEARCH).setPackage(app.packageName)
             .putExtra(android.app.SearchManager.QUERY, title)
         if (intent.resolveActivity(context.packageManager) == null) return null
-        return if (start(context, intent)) LaunchResult.Opened else null
+        return if (start(intent)) LaunchResult.Opened else null
     }
 
     /** The app's page in the Play Store, so it can be installed. */
-    fun openStorePage(context: Context, packageName: String) {
-        start(context, Intent(Intent.ACTION_VIEW, "market://details?id=$packageName".toUri()))
+    fun openStorePage(packageName: String) {
+        start(Intent(Intent.ACTION_VIEW, "market://details?id=$packageName".toUri()))
     }
 
     /** A Play Store search, for services whose TV app we don't know. */
-    fun searchStore(context: Context, query: String) {
-        start(context, Intent(Intent.ACTION_VIEW, "market://search?q=${android.net.Uri.encode(query)}&c=apps".toUri()))
+    fun searchStore(query: String) {
+        start(Intent(Intent.ACTION_VIEW, "market://search?q=${android.net.Uri.encode(query)}&c=apps".toUri()))
     }
 
-    private fun start(context: Context, intent: Intent): Boolean = try {
+    /** Opens the official trailer in the YouTube app (or anything that handles YouTube links). */
+    fun openTrailer(key: String) {
+        val uri = "https://www.youtube.com/watch?v=$key".toUri()
+        if (!start(Intent(Intent.ACTION_VIEW, uri).setPackage("com.google.android.youtube.tv"))) start(Intent(Intent.ACTION_VIEW, uri))
+    }
+
+    private fun start(intent: Intent): Boolean = try {
         context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         true
     } catch (e: ActivityNotFoundException) {

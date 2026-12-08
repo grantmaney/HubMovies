@@ -1,10 +1,9 @@
 package com.grant.freestreaminghub.data
 
-import android.content.Context
+import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringSetPreferencesKey
-import androidx.datastore.preferences.preferencesDataStore
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 
@@ -30,13 +29,12 @@ data class Started(val title: SavedTitle, val provider: String, val season: Int?
     val episodeLabel: String? get() = if (season != null && episode != null) "S$season E$episode" else null
 }
 
-private val Context.libraryStore by preferencesDataStore(name = "library")
 
 /**
  * Personal data kept only on this TV: watchlist, titles you started in a streaming app (which
  * drive "Top picks for you" and Continue watching), and resume points for classics. Each record is one tab-separated string in a string set.
  */
-class LibraryRepository(private val context: Context) {
+class LibraryRepository(private val store: DataStore<Preferences>) {
     private val progressKey = stringSetPreferencesKey("progress")
     private val watchlistKey = stringSetPreferencesKey("watchlist")
     private val historyKey = stringSetPreferencesKey("history")
@@ -44,7 +42,7 @@ class LibraryRepository(private val context: Context) {
 
     // ---- Started in a streaming app ("Continue watching") ----
 
-    val started: Flow<List<Started>> = context.libraryStore.data.map { p ->
+    val started: Flow<List<Started>> = store.data.map { p ->
         p[startedKey].orEmpty().mapNotNull(::decodeStarted).sortedByDescending { it.title.at }
     }
 
@@ -60,7 +58,7 @@ class LibraryRepository(private val context: Context) {
 
     // ---- Classics resume points ----
 
-    val progress: Flow<List<WatchProgress>> = context.libraryStore.data.map { p ->
+    val progress: Flow<List<WatchProgress>> = store.data.map { p ->
         p[progressKey].orEmpty().mapNotNull(::decodeProgress).sortedByDescending { it.updatedAt }
     }
 
@@ -71,7 +69,7 @@ class LibraryRepository(private val context: Context) {
 
     // ---- Watchlist ----
 
-    val watchlist: Flow<List<SavedTitle>> = context.libraryStore.data.map { p -> titles(p, watchlistKey) }
+    val watchlist: Flow<List<SavedTitle>> = store.data.map { p -> titles(p, watchlistKey) }
 
     suspend fun setOnWatchlist(item: SavedTitle, on: Boolean) = edit(watchlistKey) { set ->
         val rest = set.filterNot { decodeTitle(it)?.key == item.key }.toSet()
@@ -87,7 +85,7 @@ class LibraryRepository(private val context: Context) {
     // ---- helpers ----
 
     private suspend fun edit(key: Preferences.Key<Set<String>>, change: (Set<String>) -> Set<String>) {
-        context.libraryStore.edit { it[key] = change(it[key].orEmpty()) }
+        store.edit { it[key] = change(it[key].orEmpty()) }
     }
 
     private fun titles(p: Preferences, key: Preferences.Key<Set<String>>) =
