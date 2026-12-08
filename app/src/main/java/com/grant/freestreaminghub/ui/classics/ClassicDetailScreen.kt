@@ -32,6 +32,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.lifecycle.createSavedStateHandle
 import androidx.navigation.toRoute
 import androidx.tv.material3.Button
 import androidx.tv.material3.ButtonDefaults
@@ -90,7 +91,7 @@ class ClassicDetailViewModel(savedStateHandle: SavedStateHandle) : ViewModel() {
 
 /** [onPlay] gets the detail and where to start (ms): the saved position to resume, or 0. */
 @Composable
-fun ClassicDetailScreen(onPlay: (ClassicDetail, Long) -> Unit, viewModel: ClassicDetailViewModel = viewModel()) {
+fun ClassicDetailScreen(onPlay: (ClassicDetail, Long) -> Unit, viewModel: ClassicDetailViewModel = viewModel { ClassicDetailViewModel(createSavedStateHandle()) }) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val progress by viewModel.progress.collectAsStateWithLifecycle()
 

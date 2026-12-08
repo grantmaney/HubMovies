@@ -80,7 +80,7 @@ class ClassicsViewModel : ViewModel() {
 }
 
 @Composable
-fun ClassicsScreen(onItemClick: (ClassicItem, String) -> Unit, viewModel: ClassicsViewModel = viewModel()) {
+fun ClassicsScreen(onItemClick: (ClassicItem, String) -> Unit, viewModel: ClassicsViewModel = viewModel { ClassicsViewModel() }) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val progress by viewModel.progress.collectAsStateWithLifecycle()
 

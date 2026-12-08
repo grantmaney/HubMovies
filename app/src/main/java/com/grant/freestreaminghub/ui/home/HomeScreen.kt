@@ -112,7 +112,7 @@ fun HomeScreen(
     onSettingsClick: () -> Unit,
     onClassicsClick: () -> Unit,
     onClassicClick: (ClassicItem, String) -> Unit,
-    viewModel: HomeViewModel = viewModel(),
+    viewModel: HomeViewModel = viewModel { HomeViewModel() },
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     // Set by a long-press on a Continue watching card: (title, classic id, streaming key).

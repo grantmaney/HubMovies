@@ -24,3 +24,4 @@ dependencyResolutionManagement {
 
 rootProject.name = "Free Streaming Hub"
 include(":app")
+include(":desktop")  // Hub Movies for Windows

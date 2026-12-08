@@ -48,7 +48,7 @@ private enum class Picker { Media, Genre, Decade, Rating, Sort }
 private val RatingOptions = listOf<Int?>(null, 6, 7, 8)
 
 @Composable
-fun BrowseScreen(onItemClick: (TmdbItem) -> Unit, viewModel: BrowseViewModel = viewModel()) {
+fun BrowseScreen(onItemClick: (TmdbItem) -> Unit, viewModel: BrowseViewModel = viewModel { BrowseViewModel() }) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     var picker by rememberSaveable { mutableStateOf<Picker?>(null) }
     // Focus starts on the first filter chip, and returns to the poster you opened after Back.

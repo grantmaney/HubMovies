@@ -82,9 +82,13 @@ Each phase ends with something that works, checked on the emulator during develo
 
 ## Status (update after every session)
 - **2026-10-08: split.** This project is now **Hub Movies** (movies & TV only; sports code removed: Sports/Game pages, live streams, Multi-View, betting, teams, feed sync script). Sports continues as Hub Sports in `C:\Dev\projects\FreeStreamingHub`. Not on the TV; local git only; Grant copies `local.properties` in. Entries below are history from before the split.
-- **Current phase:** All phases (1–9) built. Overnight cleanup session 2026-10-07/08 (Sports overhaul, smaller UI), emulator only; nothing installed on the TV yet.
-- **Next step:** Grant reviews on the TV (`./gradlew installRelease` with ANDROID_SERIAL set to the TV), especially Display size and a live game; then decide what's next
+- **Current phase:** All phases (1–9) built. 2026-12-07: Sports LIVE's design brought over, plus a Windows app. Emulator and PC only; nothing installed on the TV (Grant: not yet).
+- **Next step:** Grant runs `scripts\install_desktop.cmd` (Start menu + desktop "Hub Movies" shortcuts) and tries the Windows app; then decide what's next
 - **Done (latest first):**
+  - Sports LIVE design + Windows app (2026-12-07):
+    - Design (5cb4007): Sports LIVE's palette (graphite + scoreboard amber, one accent, red only for errors), floodlit-night backdrop with grain, lit card edges, no focus glows, 12sp sentence-case tags; play-mark logo + "Hub Movies" wordmark, new icon and TV banner (scripts/make_logo.py; no colored "Movies" tag: white "Hub" + orange pill looked like another site's logo); first-start welcome tour on Home ending at My services (Settings › About › Show the welcome tour); Sports LIVE's quiet UI sounds; About fixed (Hub Movies name, ESPN credit gone)
+    - Refactor (2d252f2): shared code has no Android Context (repositories take a DataStore, AppLauncher has no Context, HubApp.cacheDir); Classics player behind a VideoPlayer interface (ExoPlayer on the TV); every ViewModel built with an explicit factory (needed off Android)
+    - Windows app (desktop/): same screens in a window laid out like a 1080p TV (arrows/Enter/Esc/F11, mouse hover = focus, click = OK, mouse back button). Play opens the service's website (exact link when the availability API has one, the site's search for Netflix/Prime Video/Apple TV/YouTube, else its home page; unknown services go to a JustWatch search); Trailer opens youtube.com; Classics play in-app through the installed VLC with the TV's controls, captions, speed and resume. Settings, watchlist and resume points in %APPDATA%\HubMovies (separate from the TV). "Detect from this TV" hidden on the PC. Checked off-screen: Home, tour, title page, Classics page, playing a classic, info panel, captions
   - Betting lines & picks (2026-10-08, 52da87a): Action Network lines (consensus, open, DraftKings/FanDuel/BetMGM/BetRivers; live during games), CBS Sports expert picks (NFL/college), Covers bettor consensus, OddsShark computer projections, prediction-market odds, trends, ESPN predictor. Game page "Lines & picks" + "Experts & trends"; Sports page "Top picks" row; lines on upcoming score cards; Settings switch (on by default). Score bug removed from the full-screen player (kept in Multi-View)
   - Overnight 2026-10-07/08 (d830292, dc5bc0c …):
     - Sports scores now from ESPN's free public API (no key): games go final within seconds (fixes games stuck "live" for hours), refresh every 15 s during games, TV channels per game, WNBA added. TheSportsDB removed
@@ -136,6 +140,8 @@ Each phase ends with something that works, checked on the emulator during develo
   - STREAMING_API_KEY (+ STREAMING_API_SOURCE=rapidapi if from RapidAPI) for exact movie/episode Play links
   - SPORTS_STREAM_FEED_URL: playlist URL for the Live streams rows (must be https://; Android blocks plain http)
 - **Open issues:**
+  - Windows app: not yet run in a real window by Grant (off-screen checks only; Esc/back and the mouse back button can't be tested off-screen). A 2026-12-07 test run pressed Play and opened paramountplus.com in Grant's browser; test runs now print links instead
+  - Windows app: Netflix/Hulu/etc. websites may ask you to sign in; website search pages are only used for services where the address format is known
   - Pick sources are public web pages (CBS, Covers); if a site changes its layout, that source disappears until its parser is updated (BettingParserTest shows which). Action Network's public-betting % is paywalled, so bettor % comes from Covers contest players. NBA picks are thin in preseason
   - The feed's live MLB stream answered HTTP 403 (its server refused the request) in Multi-View on 2026-10-07; the single-stream player makes the same request, so it likely fails there too (not tested)
   - Continue watching for streaming apps can't know exact minutes (those apps keep progress privately); it remembers service + episode

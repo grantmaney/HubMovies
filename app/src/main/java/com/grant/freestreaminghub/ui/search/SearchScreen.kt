@@ -53,7 +53,7 @@ import com.grant.freestreaminghub.ui.theme.Hub
 @Composable
 fun SearchScreen(
     onItemClick: (TmdbItem) -> Unit,
-    viewModel: SearchViewModel = viewModel(),
+    viewModel: SearchViewModel = viewModel { SearchViewModel() },
 ) {
     val query by viewModel.query.collectAsStateWithLifecycle()
     val state by viewModel.state.collectAsStateWithLifecycle()

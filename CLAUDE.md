@@ -40,7 +40,10 @@ Read the Status section before starting any work, and update it at the end of ev
 - If a clearly better choice exists for a beginner, explain it and ask before switching.
 
 ## Project facts
-- Path: `C:\Dev\projects\FreeStreamingHub`. Package: `com.grant.freestreaminghub`.
+- Path: `C:\Dev\projects\HubMovies`. Package: `com.grant.freestreaminghub`.
+- **Windows app** (`desktop/`, since 2026-12-07; built like Sports LIVE's): compiles the TV app's screens and data code, with Windows versions of the platform files listed in `desktop/build.gradle.kts` (`platformFiles`). Keep shared code free of Android APIs (no Context, Intent, `android.*`); put platform needs behind those files.
+  - Check it off-screen with `./gradlew :desktop:snapshot -Pscript="wait 10; shot home; ..."` (screenshots in `desktop/build/snapshots`; silent; links are printed, not opened). Esc/Back doesn't work in snapshot runs.
+  - Install/update for Grant: he runs `scripts\install_desktop.cmd` (Claude's run of it was blocked by the permission check). `desktop/build/` holds a generated BuildConfig with the keys: never open it.
 - AGP 9 template: Kotlin support is built in. There is no `kotlin.android` plugin, so don't add one.
 - `compileSdk`/`targetSdk` 37, `minSdk` 28. Kotlin DSL build files with a version catalog.
 - Some tv-material components need `@OptIn(ExperimentalTvMaterial3Api::class)`.

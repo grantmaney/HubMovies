@@ -1,7 +1,6 @@
 package com.grant.freestreaminghub.ui.classics
 
 import androidx.activity.compose.BackHandler
-import androidx.annotation.OptIn
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -69,6 +68,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.lifecycle.createSavedStateHandle
 import androidx.navigation.toRoute
 import androidx.tv.material3.ClickableSurfaceDefaults
 import androidx.tv.material3.MaterialTheme
@@ -176,7 +176,7 @@ class PlayerViewModel(savedStateHandle: SavedStateHandle) : ViewModel() {
 }
 
 @Composable
-fun PlayerScreen(onExit: () -> Unit, viewModel: PlayerViewModel = viewModel()) {
+fun PlayerScreen(onExit: () -> Unit, viewModel: PlayerViewModel = viewModel { PlayerViewModel(createSavedStateHandle()) }) {
     val now by viewModel.now.collectAsStateWithLifecycle()
     val error by viewModel.error.collectAsStateWithLifecycle()
     val prefs by viewModel.prefs.collectAsStateWithLifecycle()

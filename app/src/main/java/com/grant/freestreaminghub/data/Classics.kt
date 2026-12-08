@@ -119,8 +119,8 @@ object Classics {
             item = ClassicItem(id, meta["title"].text() ?: id, meta["year"].text() ?: meta["date"].text()?.take(4)),
             description = (meta["description"].text() ?: "").stripHtml(),
             runtime = meta["runtime"].text(),
-            videoUrl = best?.let { "https://archive.org/download/$id/${android.net.Uri.encode(it.name)}" },
-            captionsUrl = srt?.let { "https://archive.org/download/$id/${android.net.Uri.encode(it.name)}" },
+            videoUrl = best?.let { "https://archive.org/download/$id/${encodePath(it.name)}" },
+            captionsUrl = srt?.let { "https://archive.org/download/$id/${encodePath(it.name)}" },
         )
     }
 
@@ -191,3 +191,6 @@ object Captions {
             }.getOrNull()
         }
 }
+
+/** A file name made safe for a URL path (spaces as %20, like Android's Uri.encode). Plain Java, so the Windows app shares it. */
+private fun encodePath(name: String): String = java.net.URLEncoder.encode(name, Charsets.UTF_8).replace("+", "%20")

@@ -75,7 +75,7 @@ private val SelectedAccent = Hub.Mint
 private enum class Section(val title: String) { Services("My services"), Playback("Display & playback"), About("About") }
 
 @Composable
-fun SettingsScreen(onShowTour: () -> Unit = {}, viewModel: SettingsViewModel = viewModel()) {
+fun SettingsScreen(onShowTour: () -> Unit = {}, viewModel: SettingsViewModel = viewModel { SettingsViewModel() }) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val playback by viewModel.playback.collectAsStateWithLifecycle()
     var section by rememberSaveable { mutableStateOf(Section.Services) }
