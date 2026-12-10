@@ -96,6 +96,24 @@ class SettingsRepository(private val store: DataStore<Preferences>) {
         store.edit { it[tourSeenKey] = seen }
     }
 
+    private val recentKey = stringPreferencesKey("recent_searches")
+
+    /** Searches that led to a title, newest first (up to 6). */
+    val recentSearches: Flow<List<String>> = store.data.map { p -> p[recentKey]?.split("\n")?.filter { it.isNotBlank() }.orEmpty() }
+
+    suspend fun addRecentSearch(query: String) {
+        val q = query.trim().lowercase()
+        if (q.isEmpty()) return
+        store.edit { p ->
+            val old = p[recentKey]?.split("\n")?.filter { it.isNotBlank() }.orEmpty()
+            p[recentKey] = (listOf(q) + old.filter { it != q }).take(6).joinToString("\n")
+        }
+    }
+
+    suspend fun clearRecentSearches() {
+        store.edit { it.remove(recentKey) }
+    }
+
     val embedOrigin: Flow<String?> = store.data.map { it[embedKey] }
 
     suspend fun setEmbedOrigin(origin: String?) {

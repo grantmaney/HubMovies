@@ -21,8 +21,8 @@ data class BrowseUiState(
     val error: String? = null,
 )
 
-class BrowseViewModel : ViewModel() {
-    private val _state = MutableStateFlow(BrowseUiState())
+class BrowseViewModel(initial: DiscoverFilters = DiscoverFilters()) : ViewModel() {
+    private val _state = MutableStateFlow(BrowseUiState(filters = initial))
     val state: StateFlow<BrowseUiState> = _state.asStateFlow()
 
     private var page = 0

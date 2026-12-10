@@ -138,7 +138,7 @@ fun NavItem(label: String, onClick: () -> Unit, modifier: Modifier = Modifier, s
 
 /** Primary action ("Play"): white pill, grows a little when focused. */
 @Composable
-fun PrimaryButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
+fun PrimaryButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, icon: HubIcon? = null) {
     Button(
         onClick = { SoundFx.select(); onClick() },
         modifier = modifier.onFocusChanged { if (it.isFocused) SoundFx.move() },
@@ -153,7 +153,7 @@ fun PrimaryButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifi
         ),
         scale = ButtonDefaults.scale(focusedScale = 1.06f),
         contentPadding = PaddingValues(horizontal = 28.dp, vertical = 12.dp),
-    ) { Text(text, style = MaterialTheme.typography.titleMedium, maxLines = 1, softWrap = false) }
+    ) { ButtonLabel(text, icon) }
 }
 
 /**
@@ -162,7 +162,7 @@ fun PrimaryButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifi
  * which would drop the focus.
  */
 @Composable
-fun SecondaryButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, primary: Boolean = false) {
+fun SecondaryButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, primary: Boolean = false, icon: HubIcon? = null) {
     Button(
         onClick = { SoundFx.select(); onClick() },
         modifier = modifier.onFocusChanged { if (it.isFocused) SoundFx.move() },
@@ -175,14 +175,26 @@ fun SecondaryButton(text: String, onClick: () -> Unit, modifier: Modifier = Modi
         ),
         scale = ButtonDefaults.scale(focusedScale = 1.06f),
         contentPadding = PaddingValues(horizontal = 24.dp, vertical = 12.dp),
-    ) { Text(text, style = MaterialTheme.typography.titleMedium, maxLines = 1, softWrap = false) }
+    ) { ButtonLabel(text, icon) }
+}
+
+/** A button's icon (in the button's current text color) and label. */
+@Composable
+private fun ButtonLabel(text: String, icon: HubIcon?) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        if (icon != null) {
+            Icon(icon, androidx.tv.material3.LocalContentColor.current, size = 20.dp)
+            if (text.isNotEmpty()) Spacer(Modifier.width(10.dp))
+        }
+        if (text.isNotEmpty()) Text(text, style = MaterialTheme.typography.titleMedium, maxLines = 1, softWrap = false)
+    }
 }
 
 /** Row/section heading. */
 @Composable
 fun SectionTitle(text: String, modifier: Modifier = Modifier, subtitle: String? = null) {
     Column(modifier) {
-        Text(text, style = MaterialTheme.typography.headlineSmall, color = Hub.Text)
+        Text(text, style = com.grant.freestreaminghub.ui.theme.Display.section, color = Hub.Text)
         subtitle?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = Hub.TextFaint) }
     }
 }

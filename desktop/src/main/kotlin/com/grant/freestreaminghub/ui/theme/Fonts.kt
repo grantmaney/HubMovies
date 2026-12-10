@@ -22,3 +22,9 @@ val Manrope = FontFamily(
     manrope(FontWeight.Bold),
     manrope(FontWeight.ExtraBold),
 )
+
+/** Instrument Serif (SIL Open Font License): the display face for big titles and headings. */
+val Serif = FontFamily(
+    Font("font/instrument_serif.ttf", FontWeight.Normal, FontStyle.Normal),
+    Font("font/instrument_serif_italic.ttf", FontWeight.Normal, FontStyle.Italic),
+)

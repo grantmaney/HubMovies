@@ -33,6 +33,16 @@ data class WatchProgress(
     val tmdbId: Int? get() = id.substringAfter("-").toIntOrNull()
     /** "S2 E4", or null for movies. */
     val episodeLabel: String? get() = if (season != null && episode != null) "S$season E$episode" else null
+
+    /** "S5 E1 · 23 min left", "1 h 12 min left", "Next: S2 E4". */
+    val leftLabel: String
+        get() {
+            val ep = episodeLabel
+            if (!isResumable) return if (ep != null) "Next: $ep" else "Start"
+            val min = ((durationMs - positionMs) / 60_000).coerceAtLeast(1)
+            val left = if (min >= 60) "${min / 60} h ${min % 60} min left" else "$min min left"
+            return listOfNotNull(ep, left).joinToString("  ·  ")
+        }
 }
 
 /** A movie or show the viewer saved. Enough to draw a poster without another request. */

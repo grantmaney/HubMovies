@@ -75,6 +75,24 @@ Each phase ends with something that works, checked on the emulator during develo
 - App icon, TV banner, theme pass, About screen with TMDB/JustWatch attribution
 - Performance pass on the TV; pin the app to the front of the Google TV apps row
 
+### Phase 10: Redesign: easier to get around, a look of its own (2026-12-10)
+Grant: "make it easier to navigate, search, and everything… sleek and unique, not a general Google TV app."
+Research (TV design guides from Amazon, Apple and Android, plus Smashing Magazine's TV series, and a smart-TV search study): one obvious focus; low density; every path doable by remote alone; on-screen A–Z grid keyboard with results updating on each letter; results as pictures; cut typing (voice, recent and suggested searches); D-pad moves must be predictable (grids/shelves).
+What's generic now: top tab bar, white-ring posters, pill chips, plain sans titles, empty search page behind the system keyboard, Browse filters hidden in dialogs.
+
+Design: "Marquee" (a night at the cinema)
+- **Type:** Instrument Serif (OFL) for big titles and section headings, Manrope for everything else. Heroes use the title's own logo art from TMDB when it has one.
+- **Spotlight focus:** no white rings. The focused card lifts, gets a warm amber "marquee" bar under it, and its name + year appear under it; rows you're not in dim a little, so it's always clear where you are.
+- **Side rail** (left, always the same place): Search, Home, Movies, Shows, My List, Settings, as custom line icons; it widens with labels when focus enters it. Left from the first card of any row reaches it; Back from inside a page goes to the rail, Back on the rail goes Home (then exits).
+- **Home:** big hero (logo, info, 2 lines), Continue watching as wide picture cards with "S5 E1 · 23 min left", Top 10s, picks, trending.
+- **Movies / Shows pages:** Top 10, trending, then one row per genre; each row ends in a "See all" card → full grid with sort tabs (Popular / Top rated / Newest) and decade/rating filters as tabs, not dialogs.
+- **My List:** watchlist + in-progress titles in one place.
+- **Search:** A–Z keyboard on the left (6 columns, digits, space, delete, clear), mic button (the TV's speech recognizer), results live on the right; before typing: recent searches and "Popular searches" (today's Top 10s).
+- **Title page:** full-bleed art, logo title, chips (year, rating, runtime, genres), icon buttons; seasons as underlined text tabs; wide episode cards.
+- Player stays as is (done this week).
+
+Done 2026-12-10 (all steps). Steps: 10.1 type/colors/icons/cards/rail · 10.2 shell + navigation · 10.3 Home · 10.4 Movies/Shows/See all · 10.5 My List · 10.6 Search · 10.7 Title page · 10.8 Settings + tour · 10.9 checks (Windows app, emulator), then the TV
+
 ### Later ideas (not now)
 - On-demand stream links (Grant, 2026-12-09: good idea, later): Play asks for a fresh link at press time (~1.5 s by opening the site's embedded player directly by TMDB id, images/video blocked), no full scrape needed. Not now: Grant doesn't want the PC/laptop serving lookups on demand. A TV-side lookup (hidden WebView on the TV) would avoid that
 - Live TV with antenna + network tuner
@@ -83,9 +101,18 @@ Each phase ends with something that works, checked on the emulator during develo
 
 ## Status (update after every session)
 - **2026-10-08: split.** This project is now **Hub Movies** (movies & TV only; sports code removed: Sports/Game pages, live streams, Multi-View, betting, teams, feed sync script). Sports continues as Hub Sports in `C:\Dev\projects\FreeStreamingHub`. Not on the TV; local git only; Grant copies `local.properties` in. Entries below are history from before the split.
-- **Current phase:** In-app playback for everything (2026-12-09): Play finds the stream on the TV itself (hidden WebView, ~2 s), Netflix-style player. Services/where-to-watch moved to Jive (`C:\Dev\projects\Jive`, a copy of the app from before this change). On the TV since 2026-12-10 (release build).
-- **Next step:** 2026-12-10 fixes installed on the TV (release build, opened to Home fine). Grant checks sound sync, fast-forward and auto-matched subtitles (list below). Then: smoothness on the real TV, more subtitle languages if wanted, and the Windows app in a real window.
+- **Current phase:** Phase 10 redesign ("Marquee") done 2026-12-10 and installed on the TV (release build). In-app playback for everything (2026-12-09) unchanged.
+- **Next step:** Grant tries the new design on the TV (check list below) and says what to change. Still open from before: sound sync / fast-forward / auto-matched subtitles checks, smoothness on the real TV, the Windows app in a real window.
 - **Done (latest first):**
+  - Phase 10 redesign "Marquee" (2026-12-10), from TV design research (Amazon Fire TV, Apple tvOS text input, Android Jet Stream, Smashing Magazine's TV series, a smart-TV text-entry study):
+    - Look: Instrument Serif (OFL) for big titles and headings, Manrope for the rest; titles shown in their own logo lettering from TMDB (data/Logos.kt); custom line icons (HubIcons.kt); no white focus rings: the focused card lifts, gets an amber bar and its name underneath; rows you're not in dim
+    - Side rail (SideRail.kt): Search, Home, Movies, Shows, My List, Settings, on every page; Left from the first card opens it (lands on the page you're on); Up/Down step through it; Back from a page goes to it; Back on it goes Home; Back on Home's rail exits
+    - Home: big hero with logo art, Continue watching as wide cards ("S5 E1 · 23 min left"), Top 10s with big serif numbers, picks, trending
+    - Movies / Shows pages (ui/catalog): Top 10, Popular, New, Top rated, then one row per genre ending in "See all" → full grid with Popular / Top rated / Newest and decade tabs (no dialogs)
+    - My List page (ui/mylist): in-progress titles + saved titles
+    - Search: on-screen A–Z keyboard (6 columns, digits, space, delete, clear), "Say it" (the TV's speech recognizer), results on every letter, recent searches, "Popular searches" (today's Top 10s); a real keyboard types too
+    - Title page: art melting into the page, logo title, amber facts, italic tagline, icon buttons (Play / Start over / My List / Trailer), seasons as text tabs, episode cards with the amber bar
+    - Tour: new "Getting around" step. Checked off-screen in the Windows app (every page, rail, search typing) and on the emulator (Back behavior, voice button, release build)
   - Home: Surprise me (dice) button removed (2026-12-10, Grant: not helpful)
   - Home: "Top 10 shows in the U.S. today" and "Top 10 movies in the U.S. today" (2026-12-10), after Top picks, with a big rank number on each poster. From JustWatch's US popularity chart (its public GraphQL API, free, no key; what US viewers look at across all services, updated daily); details from TMDB; saved once a day (cache top10/). FlixPatrol was tried first but blocks apps (403). On the TV 2026-12-10
   - Search and Browse ranked by US popularity (2026-12-10): data/UsPopularity.kt adjusts TMDB's worldwide popularity (boost for English/US titles and new releases, penalty for non-English ones that shrinks for worldwide hits with thousands of ratings, a little for rating count). Search also matches every typed word ("secret lives" → The Secret Lives of Mormon Wives + Orange County first, not a 1999 Finnish show). Browse only lists titles watchable in the US (TMDB watch_region=US) and orders each page the same way. On the TV 2026-12-10
@@ -145,6 +172,10 @@ Each phase ends with something that works, checked on the emulator during develo
   - Redesign (ee5c64d, 948cffe): Manrope font, Hub palette, immersive Home with hero
   - Phases 3–7: where to watch, My Services, Browse filters, exact Play links (needs key), Classics player, watchlist and recommendations
 - **TV check list (Grant, when the TV is free):**
+  - New design: does it feel easy to get around? Left from any row → menu; Back → menu → Home → exit
+  - Search: type with the on-screen keyboard; try "Say it" (voice); recent searches show after you open a result
+  - Movies / Shows pages: genre rows and "See all" grids with the tabs; My List page
+  - Smoothness of the new Home (big hero image fades as you move)
   - Sound sync on Automatic: are lips in sync with the soundbar? If not, Down › Sound sync › Earlier a few times until they are (or try Off). Any stutter or black screen on Automatic?
   - Fast-forward: hold ▶: 10× → 40× → 120× → 400×; thumbnails keep up?
   - Subtitles on for ~10 minutes: Timing says "matched to voices" and lines land with the voices

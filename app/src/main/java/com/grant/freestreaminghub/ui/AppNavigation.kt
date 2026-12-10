@@ -1,24 +1,32 @@
 package com.grant.freestreaminghub.ui
 
-import androidx.compose.runtime.Composable
-import androidx.navigation.compose.NavHost
-import androidx.navigation.compose.composable
-import androidx.navigation.compose.rememberNavController
-import androidx.navigation.toRoute
-import com.grant.freestreaminghub.ui.player.PlayerScreen
-import com.grant.freestreaminghub.data.TmdbItem
-import com.grant.freestreaminghub.ui.browse.BrowseScreen
-import com.grant.freestreaminghub.ui.detail.DetailScreen
-import com.grant.freestreaminghub.ui.home.HomeScreen
-import com.grant.freestreaminghub.ui.search.SearchScreen
-import com.grant.freestreaminghub.ui.settings.SettingsScreen
-import kotlinx.coroutines.launch
-import kotlinx.serialization.Serializable
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
+import androidx.compose.runtime.Composable
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.rememberNavController
+import androidx.navigation.toRoute
+import com.grant.freestreaminghub.HubApp
+import com.grant.freestreaminghub.data.Genre
+import com.grant.freestreaminghub.data.SortOption
+import com.grant.freestreaminghub.data.TmdbItem
+import com.grant.freestreaminghub.ui.browse.BrowseScreen
+import com.grant.freestreaminghub.ui.catalog.CatalogScreen
+import com.grant.freestreaminghub.ui.catalog.Kind
+import com.grant.freestreaminghub.ui.catalog.SeeAll
+import com.grant.freestreaminghub.ui.components.Dest
+import com.grant.freestreaminghub.ui.detail.DetailScreen
+import com.grant.freestreaminghub.ui.home.HomeScreen
+import com.grant.freestreaminghub.ui.mylist.MyListScreen
+import com.grant.freestreaminghub.ui.player.PlayerScreen
+import com.grant.freestreaminghub.ui.search.SearchScreen
+import com.grant.freestreaminghub.ui.settings.SettingsScreen
+import kotlinx.coroutines.launch
+import kotlinx.serialization.Serializable
 
 // Type-safe routes: each screen's address is a @Serializable type,
 // and its arguments are just constructor parameters.
@@ -28,8 +36,16 @@ object HomeRoute
 @Serializable
 object SearchRoute
 
+/** The Movies or Shows page ([kind] is a [Kind] name). */
 @Serializable
-object BrowseRoute
+data class CatalogRoute(val kind: String)
+
+/** "See all": every title of a kind, optionally one genre, in a sort order (enum names). */
+@Serializable
+data class BrowseRoute(val kind: String, val genre: String? = null, val sort: String = "Popular")
+
+@Serializable
+object MyListRoute
 
 @Serializable
 object SettingsRoute
@@ -58,39 +74,73 @@ fun AppNavigation() {
     NavHost(
         navController = navController,
         startDestination = HomeRoute,
-        enterTransition = { fadeIn(tween(260)) + scaleIn(tween(320), initialScale = 0.97f) },
+        enterTransition = { fadeIn(tween(260)) + scaleIn(tween(320), initialScale = 0.98f) },
         exitTransition = { fadeOut(tween(180)) },
-        popEnterTransition = { fadeIn(tween(260)) + scaleIn(tween(320), initialScale = 1.03f) },
-        popExitTransition = { fadeOut(tween(180)) + scaleOut(tween(220), targetScale = 0.97f) },
+        popEnterTransition = { fadeIn(tween(260)) + scaleIn(tween(320), initialScale = 1.02f) },
+        popExitTransition = { fadeOut(tween(180)) + scaleOut(tween(220), targetScale = 0.98f) },
     ) {
-        // Home and Search both open the same detail screen.
         val openDetail: (TmdbItem) -> Unit = { item ->
             navController.navigate(DetailRoute(item.mediaType ?: "movie", item.id))
         }
+        // The side rail: each main page sits right above Home in the back stack, so Back from
+        // any of them returns Home, and switching pages doesn't pile up history.
+        val go: (Dest) -> Unit = { d ->
+            if (d == Dest.Home) {
+                navController.popBackStack(HomeRoute, inclusive = false)
+            } else {
+                val route: Any = when (d) {
+                    Dest.Search -> SearchRoute
+                    Dest.Movies -> CatalogRoute(Kind.Movies.name)
+                    Dest.Shows -> CatalogRoute(Kind.Shows.name)
+                    Dest.MyList -> MyListRoute
+                    Dest.Settings -> SettingsRoute
+                    Dest.Home -> HomeRoute
+                }
+                navController.navigate(route) {
+                    popUpTo(HomeRoute) { saveState = true }
+                    launchSingleTop = true
+                    restoreState = true
+                }
+            }
+        }
+        val seeAll: (SeeAll) -> Unit = { s ->
+            navController.navigate(BrowseRoute(s.kind.name, s.genre?.name, s.sort.name))
+        }
 
         composable<HomeRoute> {
-            HomeScreen(
-                onItemClick = openDetail,
-                onSearchClick = { navController.navigate(SearchRoute) },
-                onBrowseClick = { navController.navigate(BrowseRoute) },
-                onSettingsClick = { navController.navigate(SettingsRoute) },
+            HomeScreen(onItemClick = openDetail, onNavigate = go)
+        }
+        composable<SearchRoute> {
+            SearchScreen(onItemClick = openDetail, onNavigate = go)
+        }
+        composable<CatalogRoute> { entry ->
+            val kind = Kind.valueOf(entry.toRoute<CatalogRoute>().kind)
+            CatalogScreen(kind, onItemClick = openDetail, onSeeAll = seeAll, onNavigate = go)
+        }
+        composable<BrowseRoute> { entry ->
+            val r = entry.toRoute<BrowseRoute>()
+            val start = SeeAll(
+                Kind.valueOf(r.kind),
+                r.genre?.let { g -> Genre.entries.firstOrNull { it.name == g } },
+                SortOption.entries.firstOrNull { it.name == r.sort } ?: SortOption.Popular,
+            )
+            BrowseScreen(start, onItemClick = openDetail, onNavigate = go)
+        }
+        composable<MyListRoute> {
+            MyListScreen(onItemClick = openDetail, onNavigate = go)
+        }
+        composable<SettingsRoute> {
+            SettingsScreen(
+                onShowTour = {
+                    // Home shows the tour again when the flag is off.
+                    HubApp.appScope.launch { HubApp.settings.setTourSeen(false) }
+                    navController.popBackStack(HomeRoute, inclusive = false)
+                },
+                onNavigate = go,
             )
         }
         composable<PlayerRoute> {
             PlayerScreen(onExit = { navController.popBackStack() })
-        }
-        composable<BrowseRoute> {
-            BrowseScreen(onItemClick = openDetail)
-        }
-        composable<SettingsRoute> {
-            SettingsScreen(onShowTour = {
-                // Home shows the tour again when the flag is off.
-                com.grant.freestreaminghub.HubApp.appScope.launch { com.grant.freestreaminghub.HubApp.settings.setTourSeen(false) }
-                navController.popBackStack(HomeRoute, inclusive = false)
-            })
-        }
-        composable<SearchRoute> {
-            SearchScreen(onItemClick = openDetail)
         }
         composable<DetailRoute> {
             DetailScreen(onItemClick = openDetail, onPlay = { navController.navigate(it) })

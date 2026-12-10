@@ -39,6 +39,10 @@ interface TmdbApi {
     @GET("tv/{id}/recommendations")
     suspend fun tvRecommendations(@Path("id") id: Int): TmdbPage
 
+    /** A title's artwork; used for its logo (the title drawn in its own lettering). */
+    @GET("{type}/{id}/images")
+    suspend fun images(@Path("type") type: String, @Path("id") id: Int, @Query("include_image_language") langs: String = "en,null"): TmdbImageSet
+
     /** Movie-only search; [year] narrows it. */
     @GET("search/movie")
     suspend fun searchMovie(@Query("query") query: String, @Query("year") year: String? = null): TmdbPage

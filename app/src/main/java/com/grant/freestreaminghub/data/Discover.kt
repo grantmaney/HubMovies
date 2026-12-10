@@ -96,7 +96,11 @@ object Discover {
         // Top-rated lists are dominated by titles with 3 votes at 10/10 unless we require some votes.
         if (f.sort == SortOption.TopRated || f.minRating != null) p["vote_count.gte"] = "200"
         // "Newest" should mean released, not announced for 2031.
-        if (f.sort == SortOption.Newest) p["$dateField.lte"] = LocalDate.now().toString()
+        if (f.sort == SortOption.Newest) {
+            p["$dateField.lte"] = LocalDate.now().toString()
+            // Leaves out the many tiny titles nobody has seen yet.
+            p["vote_count.gte"] = "15"
+        }
         f.genre?.let { g -> (if (isTv) g.tvId else g.movieId)?.let { p["with_genres"] = it.toString() } }
         f.decade?.let {
             p["$dateField.gte"] = "${it.from}-01-01"

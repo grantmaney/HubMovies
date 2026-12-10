@@ -3,18 +3,13 @@ package com.grant.freestreaminghub.ui.home
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.grant.freestreaminghub.HubApp
-import com.grant.freestreaminghub.data.Discover
-import com.grant.freestreaminghub.data.DiscoverFilters
 import com.grant.freestreaminghub.data.MatchScores
-import com.grant.freestreaminghub.data.MediaFilter
-import com.grant.freestreaminghub.data.SortOption
 import com.grant.freestreaminghub.data.Recommender
 import com.grant.freestreaminghub.data.TmdbClient
 import com.grant.freestreaminghub.data.TopTen
 import com.grant.freestreaminghub.data.TmdbItem
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
-import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -27,7 +22,6 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.transformLatest
 import kotlinx.coroutines.launch
 import com.grant.freestreaminghub.data.SavedTitle
-import com.grant.freestreaminghub.data.WatchProgress
 
 /**
  * One horizontal row of TMDB posters on the home screen.
@@ -42,6 +36,12 @@ data class HomeRow(
     val badges: Map<String, String> = emptyMap(),
     /** A Top 10: a big rank number beside each poster. */
     val ranked: Boolean = false,
+    /** Wide picture cards (Continue watching) instead of posters. */
+    val wide: Boolean = false,
+    /** Per-card second line on wide cards ("S5 E1 · 23 min left"). */
+    val subtitles: Map<String, String> = emptyMap(),
+    /** Adds a "See all" card at the end that opens the full list. */
+    val seeAll: (() -> Unit)? = null,
 ) {
     val isEmpty: Boolean get() = items.isEmpty()
 }
@@ -90,37 +90,16 @@ class HomeViewModel : ViewModel() {
             title = "Continue watching",
             items = full(open.map { it.first }),
             progress = open.filter { it.second.isResumable }.associate { (t, p) -> t.key to p.fraction },
-            badges = open.mapNotNull { (t, p) -> p.episodeLabel?.let { t.key to it } }.toMap(),
+            wide = true,
+            subtitles = open.associate { (t, p) -> t.key to p.leftLabel },
         )
     }
 
-    private fun WatchProgress.savedTitle(): SavedTitle? {
-        val id = tmdbId ?: return null
-        return SavedTitle(mediaType, id, title, null, updatedAt)
-    }
-
-    // Saved titles only keep a name and poster. Fill in the rest (backdrop, year, rating,
-    // description) for the hero, once per title per session, all at the same time.
-    private val details = java.util.concurrent.ConcurrentHashMap<String, TmdbItem>()
-
-    private suspend fun full(titles: List<SavedTitle>): List<TmdbItem> = coroutineScope {
-        titles.map { t ->
-            async {
-                details[t.key] ?: runCatching {
-                    val d = if (t.mediaType == "tv") TmdbClient.api.tvDetail(t.id, "") else TmdbClient.api.movieDetail(t.id, "")
-                    TmdbItem(
-                        id = t.id, mediaType = t.mediaType, title = t.title,
-                        posterPath = t.posterPath ?: d.posterPath, backdropPath = d.backdropPath, overview = d.overview,
-                        releaseDate = d.releaseDate, firstAirDate = d.firstAirDate, voteAverage = d.voteAverage,
-                    )
-                }.getOrNull()?.also { details[t.key] = it } ?: t.toItem()
-            }
-        }.awaitAll()
-    }
+    private suspend fun full(titles: List<SavedTitle>) = TitleDetails.full(titles)
 
     /** Saved titles, newest first. */
     private val watchlistRow: Flow<HomeRow?> = HubApp.library.watchlist.map { list ->
-        if (list.isEmpty()) null else HomeRow("My watchlist", items = full(list))
+        if (list.isEmpty()) null else HomeRow("My List", items = full(list))
     }
 
     /**
@@ -160,8 +139,6 @@ class HomeViewModel : ViewModel() {
         val trending = async { api.trending().results.filter { it.mediaType != "person" } }
         val movies = async { api.popularMovies().results.map { it.copy(mediaType = "movie") } }
         val tv = async { api.popularTv().results.map { it.copy(mediaType = "tv") } }
-        val topMovies = async { runCatching { Discover.page(DiscoverFilters(media = MediaFilter.Movies, sort = SortOption.TopRated)).items }.getOrNull() }
-        val topTv = async { runCatching { Discover.page(DiscoverFilters(media = MediaFilter.Tv, sort = SortOption.TopRated)).items }.getOrNull() }
         val fy = forYou.await()
         // Match scores are shown on a title's page, not on the posters.
         fy?.topPicks?.forEach { MatchScores.byKey["${it.item.mediaType}-${it.item.id}"] = it.match }
@@ -173,8 +150,6 @@ class HomeViewModel : ViewModel() {
             add(HomeRow(TRENDING, trending.await()))
             add(HomeRow("Popular movies", movies.await()))
             add(HomeRow("Popular shows", tv.await()))
-            topMovies.await()?.let { add(HomeRow("Top rated movies", it)) }
-            topTv.await()?.let { add(HomeRow("Top rated shows", it)) }
         }.filter { !it.isEmpty }
     }
 

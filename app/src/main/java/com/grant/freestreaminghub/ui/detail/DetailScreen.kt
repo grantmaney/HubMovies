@@ -12,9 +12,13 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.SideEffect
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.ui.draw.drawWithContent
+import com.grant.freestreaminghub.ui.components.HubIcon
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -27,22 +31,15 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.createSavedStateHandle
-import androidx.tv.material3.OutlinedButton
 import androidx.tv.material3.Text
 import coil3.compose.AsyncImage
-import com.grant.freestreaminghub.HubApp
 import com.grant.freestreaminghub.ui.PlayerRoute
-import androidx.compose.runtime.produceState
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
-import kotlinx.coroutines.flow.first
 import com.grant.freestreaminghub.data.TmdbDetail
 import com.grant.freestreaminghub.data.StreamTarget
 import com.grant.freestreaminghub.data.TmdbImages
@@ -52,11 +49,6 @@ import kotlinx.coroutines.launch
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.tv.material3.Button
-import androidx.tv.material3.ButtonDefaults
-import java.time.Instant
-import java.time.ZoneId
-import java.time.format.DateTimeFormatter
 import com.grant.freestreaminghub.ui.components.PrimaryButton
 import com.grant.freestreaminghub.ui.components.SecondaryButton
 import com.grant.freestreaminghub.data.MatchScores
@@ -81,11 +73,7 @@ import androidx.compose.animation.core.tween
 @Composable
 fun DetailScreen(onItemClick: (TmdbItem) -> Unit = {}, onPlay: (PlayerRoute) -> Unit = {}, viewModel: DetailViewModel = viewModel { DetailViewModel(createSavedStateHandle()) }) {
     val state by viewModel.state.collectAsStateWithLifecycle()
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(Hub.Ink),
-    ) {
+    com.grant.freestreaminghub.ui.components.HubBackground {
         when (val s = state) {
             DetailUiState.Loading -> Message("Loading…")
             is DetailUiState.Error -> ErrorMessage(
@@ -124,40 +112,31 @@ private fun DetailContent(
     val scrolled by remember { derivedStateOf { listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > 120 } }
     val backdropAlpha by animateFloatAsState(if (scrolled) 0.4f else 1f, tween(450), label = "backdrop")
     Box(modifier = Modifier.fillMaxSize()) {
-        // Background layers stay put while the content scrolls over them.
+        // The art fills the top right and melts into the page (as on Home); it stays put while
+        // the page scrolls over it.
         AsyncImage(
             model = TmdbImages.backdrop(detail.backdropPath),
             contentDescription = null, // Decorative; the title is read out below.
             contentScale = ContentScale.Crop,
-            modifier = Modifier.fillMaxSize().graphicsLayer { alpha = backdropAlpha },
-        )
-        // Scrims (dark gradients) so the text stays readable over any image.
-        Box(
             modifier = Modifier
-                .fillMaxSize()
-                .background(
-                    Brush.horizontalGradient(
-                        0f to Color.Black,
-                        0.5f to Color.Black.copy(alpha = 0.8f),
-                        1f to Color.Black.copy(alpha = 0.2f),
-                    ),
-                ),
-        )
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(
-                    Brush.verticalGradient(
-                        0.35f to Color.Transparent,
-                        1f to Color.Black,
-                    ),
-                ),
+                .align(Alignment.TopEnd)
+                .fillMaxWidth(0.78f)
+                .fillMaxHeight(0.92f)
+                .graphicsLayer {
+                    compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen
+                    alpha = backdropAlpha
+                }
+                .drawWithContent {
+                    drawContent()
+                    drawRect(Brush.horizontalGradient(0f to Color.Transparent, 0.55f to Color.Black), blendMode = androidx.compose.ui.graphics.BlendMode.DstIn)
+                    drawRect(Brush.verticalGradient(0.4f to Color.Black, 1f to Color.Transparent), blendMode = androidx.compose.ui.graphics.BlendMode.DstIn)
+                },
         )
         ScrollOnlyWhenNeeded {
             LazyColumn(
                 state = listState,
-                contentPadding = PaddingValues(vertical = 36.dp),
-                verticalArrangement = Arrangement.spacedBy(28.dp),
+                contentPadding = PaddingValues(top = 44.dp, bottom = 40.dp),
+                verticalArrangement = Arrangement.spacedBy(30.dp),
             ) {
                 item(key = "hero") {
                     LaunchedEffect(Unit) {
@@ -172,7 +151,7 @@ private fun DetailContent(
                         below = {
                             plan.note?.let { Text(it, color = Hub.TextDim, fontSize = 15.sp, modifier = Modifier.padding(top = 2.dp)) }
                             if (progress != null) {
-                                SecondaryButton("\u2715  Remove from Continue watching", {
+                                SecondaryButton("Remove from Continue watching", icon = HubIcon.Close, onClick = {
                                     viewModel.forgetProgress()
                                     scope.launch {
                                         kotlinx.coroutines.delay(150)
@@ -182,12 +161,12 @@ private fun DetailContent(
                             }
                         },
                     ) {
-                        PrimaryButton("\u25B6  ${plan.label}", { play(plan.target, plan.startMs) }, Modifier.focusRequester(playFocus))
+                        PrimaryButton(plan.label, { play(plan.target, plan.startMs) }, Modifier.focusRequester(playFocus), icon = HubIcon.Play)
                         if (plan.startMs > 0) {
-                            SecondaryButton("\u21BA  Start over", { play(plan.target, 0) })
+                            SecondaryButton("Start over", { play(plan.target, 0) }, icon = HubIcon.Restart)
                         }
                         WatchlistButton(onWatchlist, onClick = viewModel::toggleWatchlist)
-                        detail.trailerKey?.let { key -> SecondaryButton("Trailer", { AppLauncher.openTrailer(key) }) }
+                        detail.trailerKey?.let { key -> SecondaryButton("Trailer", { AppLauncher.openTrailer(key) }, icon = HubIcon.Trailer) }
                     }
                 }
                 if (state.mediaType == "tv" && detail.seasons.isNotEmpty()) {
@@ -224,8 +203,8 @@ private fun DetailContent(
 @Composable
 private fun CastRow(cast: List<TmdbCast>) {
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        SectionTitle("Cast", Modifier.padding(start = 48.dp))
-        LazyRow(contentPadding = PaddingValues(horizontal = 48.dp), horizontalArrangement = Arrangement.spacedBy(24.dp)) {
+        SectionTitle("Cast", Modifier.padding(start = 56.dp))
+        LazyRow(contentPadding = PaddingValues(horizontal = 56.dp), horizontalArrangement = Arrangement.spacedBy(24.dp)) {
             items(cast, key = { it.id }) { p ->
                 Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.width(112.dp)) {
                     Box(Modifier.size(96.dp).clip(CircleShape).background(Hub.SurfaceHigh), contentAlignment = Alignment.Center) {
@@ -243,75 +222,52 @@ private fun CastRow(cast: List<TmdbCast>) {
 @Composable
 private fun MoreLikeThis(items: List<TmdbItem>, onItemClick: (TmdbItem) -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(bottom = 24.dp)) {
-        SectionTitle("More like this", Modifier.padding(start = 48.dp))
-        LazyRow(modifier = Modifier.focusRestorer(), contentPadding = PaddingValues(horizontal = 48.dp, vertical = 14.dp), horizontalArrangement = Arrangement.spacedBy(18.dp)) {
-            items(items, key = { "${it.mediaType}-${it.id}" }) { item -> PosterCard(item = item, onClick = { onItemClick(item) }) }
+        SectionTitle("More like this", Modifier.padding(start = 56.dp))
+        LazyRow(modifier = Modifier.focusRestorer(), contentPadding = PaddingValues(horizontal = 56.dp, vertical = 14.dp), horizontalArrangement = Arrangement.spacedBy(18.dp)) {
+            items(items, key = { "${it.mediaType}-${it.id}" }) { item -> PosterCard(item = item, onClick = { onItemClick(item) }, width = 124.dp) }
         }
     }
 }
 
 @Composable
 private fun Hero(detail: TmdbDetail, mediaType: String, below: @Composable () -> Unit = {}, actions: @Composable () -> Unit) {
-    Row(
-        modifier = Modifier.padding(horizontal = 48.dp),
-        horizontalArrangement = Arrangement.spacedBy(28.dp),
-        verticalAlignment = Alignment.CenterVertically,
+    Column(
+        modifier = Modifier.padding(start = 56.dp, end = 56.dp).widthIn(max = 640.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        AsyncImage(
-            model = TmdbImages.poster(detail.posterPath),
-            contentDescription = detail.displayTitle,
-            contentScale = ContentScale.Crop,
-            modifier = Modifier
-                .size(width = 150.dp, height = 225.dp)
-                .clip(RoundedCornerShape(8.dp))
-                .background(Hub.Surface),
+        // The title in its own logo lettering (or the display face), then the facts in amber.
+        com.grant.freestreaminghub.ui.home.TitleArt(
+            mediaType, detail.id, detail.displayTitle,
+            Modifier.height(124.dp).widthIn(max = 480.dp),
         )
-        Column(
-            modifier = Modifier.weight(1f).padding(end = 48.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            Text(
-                text = detail.displayTitle,
-                color = Color.White,
-                fontSize = 34.sp,
-                lineHeight = 42.sp, // The default line height is too small for large text, so lines overlap.
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-            )
-            MatchScores.byKey["$mediaType-${detail.id}"]?.let { match ->
-                Text("$match% match for you", style = MaterialTheme.typography.titleSmall, color = Hub.Mint)
-            }
-            Text(
-                text = infoLine(detail, mediaType),
-                color = Hub.TextDim,
-                fontSize = 17.sp,
-                lineHeight = 24.sp,
-            )
-            detail.tagline?.takeIf { it.isNotBlank() }?.let {
-                Text(it, color = Hub.TextDim, fontSize = 17.sp, fontStyle = FontStyle.Italic)
-            }
-            Text(
-                text = detail.overview.ifBlank { "No description available." },
-                color = Color.White,
-                fontSize = 17.sp,
-                lineHeight = 24.sp,
-                maxLines = 4,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Row(
-                modifier = Modifier.padding(top = 6.dp),
-                horizontalArrangement = Arrangement.spacedBy(16.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) { actions() }
-            below()
+        Spacer(Modifier.height(4.dp))
+        Text(infoLine(detail, mediaType), style = MaterialTheme.typography.titleSmall, color = Hub.Violet)
+        MatchScores.byKey["$mediaType-${detail.id}"]?.let { match ->
+            Text("$match% match for you", style = MaterialTheme.typography.titleSmall, color = Hub.Text)
         }
+        detail.tagline?.takeIf { it.isNotBlank() }?.let {
+            Text(it, style = com.grant.freestreaminghub.ui.theme.Display.accent, color = Hub.TextDim)
+        }
+        Text(
+            text = detail.overview.ifBlank { "No description available." },
+            style = MaterialTheme.typography.bodyLarge,
+            color = Hub.Text.copy(alpha = 0.88f),
+            maxLines = 4,
+            overflow = TextOverflow.Ellipsis,
+        )
+        Row(
+            modifier = Modifier.padding(top = 10.dp),
+            horizontalArrangement = Arrangement.spacedBy(14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) { actions() }
+        below()
     }
 }
 
-/** "+ Watchlist" / "✓ On watchlist". Saved titles get their own row on Home. */
+/** "+ My List" / "✓ In My List". Saved titles show on the My List page (and a row on Home). */
 @Composable
 private fun WatchlistButton(on: Boolean, onClick: () -> Unit) {
-    SecondaryButton(if (on) "\u2713  On watchlist" else "+  Watchlist", onClick)
+    SecondaryButton(if (on) "In My List" else "My List", onClick, icon = if (on) HubIcon.Check else HubIcon.Plus)
 }
 
 /** e.g. "2025  ·  ★ 7.8  ·  2h 5m  ·  Action, Comedy". Missing parts are skipped. */
@@ -325,7 +281,7 @@ private fun infoLine(detail: TmdbDetail, mediaType: String): String {
         detail.runtime?.takeIf { it > 0 }?.let { parts += formatRuntime(it) }
     }
     if (detail.genres.isNotEmpty()) parts += detail.genres.take(3).joinToString(", ") { it.name }
-    return parts.joinToString("  ·  ")
+    return parts.joinToString("   ·   ")
 }
 
 /** 125 -> "2h 5m", 45 -> "45m". */

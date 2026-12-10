@@ -3,6 +3,7 @@ package com.grant.freestreaminghub.ui.theme
 import androidx.compose.ui.text.ExperimentalTextApi
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontVariation
 import androidx.compose.ui.text.font.FontWeight
 import com.grant.freestreaminghub.R
@@ -24,4 +25,10 @@ val Manrope = FontFamily(
     manrope(FontWeight.SemiBold),
     manrope(FontWeight.Bold),
     manrope(FontWeight.ExtraBold),
+)
+
+/** Instrument Serif (SIL Open Font License): the display face for big titles and headings. */
+val Serif = FontFamily(
+    Font(R.font.instrument_serif, FontWeight.Normal, FontStyle.Normal),
+    Font(R.font.instrument_serif_italic, FontWeight.Normal, FontStyle.Italic),
 )

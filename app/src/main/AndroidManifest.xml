@@ -8,6 +8,10 @@
          launched (TV and regular launchers), so we can check whether a streaming app is
          installed and open it. -->
     <queries>
+        <!-- Voice search: whether the TV has a speech screen. -->
+        <intent>
+            <action android:name="android.speech.action.RECOGNIZE_SPEECH" />
+        </intent>
         <intent>
             <action android:name="android.intent.action.MAIN" />
             <category android:name="android.intent.category.LEANBACK_LAUNCHER" />

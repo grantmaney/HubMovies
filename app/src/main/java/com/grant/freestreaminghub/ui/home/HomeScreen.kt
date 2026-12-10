@@ -1,134 +1,60 @@
 package com.grant.freestreaminghub.ui.home
 
-import com.grant.freestreaminghub.ui.theme.Manrope
-import androidx.compose.foundation.layout.offset
-import androidx.compose.ui.zIndex
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.TextStyle
-import androidx.compose.foundation.lazy.itemsIndexed
-import com.grant.freestreaminghub.HubApp
-import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
-import androidx.tv.material3.Surface
-import androidx.tv.material3.ClickableSurfaceDefaults
-import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.Canvas
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.focus.FocusDirection
-import androidx.compose.ui.focus.focusProperties
-import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.graphics.BlendMode
-import androidx.compose.ui.graphics.CompositingStrategy
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
-import androidx.tv.material3.MaterialTheme
-import androidx.tv.material3.Text
-import coil3.compose.AsyncImage
-import com.grant.freestreaminghub.data.TmdbImages
+import com.grant.freestreaminghub.HubApp
 import com.grant.freestreaminghub.data.TmdbItem
+import com.grant.freestreaminghub.ui.components.Dest
 import com.grant.freestreaminghub.ui.components.ErrorMessage
-import com.grant.freestreaminghub.ui.components.FocusMemory
-import com.grant.freestreaminghub.ui.components.HubBackground
-import com.grant.freestreaminghub.ui.components.NavItem
-import com.grant.freestreaminghub.ui.components.PositionFocusedItem
-import com.grant.freestreaminghub.ui.components.PosterCard
-import com.grant.freestreaminghub.ui.components.SectionTitle
-import com.grant.freestreaminghub.ui.components.Wordmark
-import com.grant.freestreaminghub.ui.components.rememberFocus
-import com.grant.freestreaminghub.ui.components.rememberFocusMemory
-import com.grant.freestreaminghub.ui.theme.Hub
-import kotlinx.coroutines.delay
-import java.util.Locale
-import com.grant.freestreaminghub.ui.detail.GetAppDialog
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.ui.unit.sp
-import com.grant.freestreaminghub.ui.components.SoundFx
+import com.grant.freestreaminghub.ui.components.PageStart
+import com.grant.freestreaminghub.ui.components.RailPage
+import com.grant.freestreaminghub.ui.components.RailWidth
 import com.grant.freestreaminghub.ui.components.Shimmer
-import androidx.compose.animation.core.Animatable
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
+import com.grant.freestreaminghub.ui.components.rememberFocusMemory
+import com.grant.freestreaminghub.ui.detail.GetAppDialog
 import kotlinx.coroutines.launch
-
-/** What the hero area shows: the focused title's art and text. */
-private data class Featured(val title: String, val meta: String, val overview: String, val imageUrl: String?)
-
-private fun TmdbItem.toFeatured() = Featured(
-    title = displayTitle,
-    meta = listOfNotNull(
-        (releaseDate ?: firstAirDate)?.take(4)?.takeIf { it.isNotBlank() },
-        if (mediaType == "tv") "Series" else "Movie",
-        voteAverage.takeIf { it > 0 }?.let { "★ " + String.format(Locale.US, "%.1f", it) },
-    ).joinToString("  ·  "),
-    overview = overview,
-    imageUrl = TmdbImages.backdrop(backdropPath) ?: TmdbImages.poster(posterPath),
-)
 
 @Composable
 fun HomeScreen(
     onItemClick: (TmdbItem) -> Unit,
-    onSearchClick: () -> Unit,
-    onBrowseClick: () -> Unit,
-    onSettingsClick: () -> Unit,
+    onNavigate: (Dest) -> Unit,
     viewModel: HomeViewModel = viewModel { HomeViewModel() },
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     // Set by a long-press on a Continue watching card: (title, "movie-1234").
     var removing by remember { mutableStateOf<Pair<String, String>?>(null) }
-    HubBackground {
+    RailPage(Dest.Home, onNavigate) {
         when (val s = state) {
-            HomeUiState.Loading -> HomeLoading()
+            HomeUiState.Loading -> ShelvesLoading()
             is HomeUiState.Error -> ErrorMessage(
                 message = "Couldn't load the catalog. Check the TV's internet connection.",
                 details = s.message,
                 onRetry = viewModel::load,
             )
-            is HomeUiState.Success -> HomeContent(
-                rows = s.rows,
-                onItemClick = onItemClick,
-                onLongPress = { removing = it },
-                nav = NavActions(onSearchClick, onBrowseClick, onSettingsClick),
-            )
+            is HomeUiState.Success -> {
+                val first = s.rows.firstOrNull()?.let { r -> r.items.firstOrNull()?.let { "${r.title}/${it.mediaType}-${it.id}" } }
+                val focusMemory = rememberFocusMemory(initialKey = first)
+                ShelfPage(s.rows, focusMemory, onItemClick, onLongPress = { removing = it }, longPressRow = "Continue watching")
+            }
         }
     }
     // First start: the tour, over a loaded Home (starts as "seen" so it never flashes up).
@@ -156,257 +82,17 @@ fun HomeScreen(
     }
 }
 
-/** What the top-bar items do. */
-data class NavActions(
-    val onSearch: () -> Unit,
-    val onBrowse: () -> Unit,
-    val onSettings: () -> Unit,
-)
-
+/** Placeholder shelves while a shelf page loads. */
 @Composable
-private fun HomeContent(
-    rows: List<HomeRow>,
-    onItemClick: (TmdbItem) -> Unit,
-    onLongPress: (Pair<String, String>) -> Unit,
-    nav: NavActions,
-) {
-    val firstKey = rows.firstOrNull()?.let { r -> r.items.firstOrNull()?.let { itemKey(r, it) } }
-    val focusMemory = rememberFocusMemory(initialKey = firstKey)
-
-    // The hero follows focus, but waits a moment so fast scrolling doesn't flicker images.
-    val initial = rows.firstOrNull()?.items?.firstOrNull()?.toFeatured()
-    var focused by remember { mutableStateOf(initial) }
-    var featured by remember { mutableStateOf(initial) }
-    LaunchedEffect(focused) {
-        delay(220)
-        featured = focused
-    }
-
-    Box(Modifier.fillMaxSize()) {
-        HeroArt(featured?.imageUrl)
-        Column(Modifier.fillMaxSize()) {
-            TopBar(nav, focusMemory)
-            HeroText(featured)
-            // Rows live in the lower part of the screen; the focused row glides to the top of it.
-            PositionFocusedItem(parentFraction = 0f, offset = 46.dp) {
-                LazyColumn(
-                    modifier = Modifier.weight(1f),
-                    contentPadding = PaddingValues(bottom = 48.dp),
-                    verticalArrangement = Arrangement.spacedBy(14.dp),
-                ) {
-                    items(rows, key = { it.title }) { row ->
-                        MediaRow(row, onItemClick, onLongPress, onFocused = { focused = it }, focusMemory = focusMemory)
-                    }
-                    item(key = "attribution") {
-                        Text(
-                            "Movie and TV data from TMDB. This product uses the TMDB API but is not endorsed or " +
-                                "certified by TMDB. Streaming availability from JustWatch.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = Hub.TextFaint,
-                            modifier = Modifier.padding(horizontal = 56.dp, vertical = 12.dp),
-                        )
-                    }
-                }
-            }
-        }
-    }
-}
-
-/**
- * Backdrop on the right. The image itself fades out to the left and bottom (a "mask"), so it
- * melts into the background with no visible edge. Cross-fades when the focused title changes.
- */
-@Composable
-private fun HeroArt(url: String?) {
-    Box(Modifier.fillMaxWidth().fillMaxHeight(0.62f)) {
-        AnimatedContent(
-            targetState = url,
-            transitionSpec = { fadeIn() togetherWith fadeOut() },
-            label = "hero",
-            modifier = Modifier
-                .align(Alignment.TopEnd)
-                .fillMaxWidth(0.68f)
-                .fillMaxHeight()
-                .graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen)
-                .drawWithContent {
-                    drawContent()
-                    drawRect(Brush.horizontalGradient(0f to Color.Transparent, 0.45f to Color.Black), blendMode = BlendMode.DstIn)
-                    drawRect(Brush.verticalGradient(0.5f to Color.Black, 1f to Color.Transparent), blendMode = BlendMode.DstIn)
-                },
-        ) { u ->
-            AsyncImage(model = u, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
-        }
-        // Light shade at the top keeps the nav readable over bright images.
-        Box(Modifier.fillMaxWidth().height(170.dp).background(Brush.verticalGradient(listOf(Hub.Ink.copy(alpha = 0.88f), Color.Transparent))))
-    }
-}
-
-@Composable
-private fun TopBar(nav: NavActions, focusMemory: FocusMemory) {
-    Row(
-        modifier = Modifier.fillMaxWidth().padding(start = 56.dp, end = 56.dp, top = 26.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Wordmark()
-        Spacer(Modifier.width(32.dp))
-        NavItem("Home", onClick = {}, selected = true, modifier = Modifier.rememberFocus("nav-home", focusMemory))
-        NavItem("Browse", nav.onBrowse, Modifier.rememberFocus("nav-browse", focusMemory))
-        NavItem("Settings", nav.onSettings, Modifier.rememberFocus("nav-settings", focusMemory))
-        Spacer(Modifier.weight(1f))
-        Clock()
-        Spacer(Modifier.width(18.dp))
-        SearchButton(nav.onSearch, Modifier.rememberFocus("nav-search", focusMemory))
-    }
-}
-
-/** Time of day, updated each minute. */
-@Composable
-private fun Clock() {
-    var now by remember { mutableStateOf(java.time.LocalTime.now()) }
-    LaunchedEffect(Unit) {
-        while (true) {
-            kotlinx.coroutines.delay(15_000)
-            now = java.time.LocalTime.now()
-        }
-    }
-    Text(now.format(java.time.format.DateTimeFormatter.ofPattern("h:mm")), style = MaterialTheme.typography.titleMedium, color = Hub.TextFaint)
-}
-
-/** A round magnifying-glass button for Search, top right. White when focused. */
-@Composable
-private fun SearchButton(onClick: () -> Unit, modifier: Modifier = Modifier) {
-    var focused by remember { mutableStateOf(false) }
-    Surface(
-        onClick = { SoundFx.select(); onClick() },
-        modifier = modifier.size(52.dp).onFocusChanged {
-            focused = it.isFocused
-            if (it.isFocused) SoundFx.move()
-        },
-        shape = ClickableSurfaceDefaults.shape(CircleShape),
-        colors = ClickableSurfaceDefaults.colors(
-            containerColor = Hub.Text.copy(alpha = 0.1f),
-            focusedContainerColor = Hub.Text,
-        ),
-        scale = ClickableSurfaceDefaults.scale(focusedScale = 1.08f),
-    ) {
-        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            val color = if (focused) Hub.Ink else Hub.Text
-            Canvas(Modifier.size(22.dp)) {
-                val stroke = size.width * 0.12f
-                val r = size.width * 0.32f
-                val c = Offset(size.width * 0.42f, size.height * 0.42f)
-                drawCircle(color, radius = r, center = c, style = Stroke(stroke))
-                val d = r * 0.7071f
-                drawLine(color, Offset(c.x + d, c.y + d), Offset(size.width * 0.92f, size.height * 0.92f), stroke, StrokeCap.Round)
-            }
-        }
-    }
-}
-
-@Composable
-private fun HeroText(featured: Featured?) {
-    Column(
-        modifier = Modifier.padding(start = 56.dp, top = 18.dp).width(620.dp).height(176.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        if (featured == null) return@Column
-        Text(featured.title, style = MaterialTheme.typography.displaySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        Text(featured.meta, style = MaterialTheme.typography.titleSmall, color = Hub.Violet)
-        Text(
-            featured.overview,
-            style = MaterialTheme.typography.bodyMedium,
-            color = Hub.TextDim,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
-        )
-    }
-}
-
-@Composable
-private fun MediaRow(
-    row: HomeRow,
-    onItemClick: (TmdbItem) -> Unit,
-    onLongPress: (Pair<String, String>) -> Unit,
-    onFocused: (Featured) -> Unit,
-    focusMemory: FocusMemory,
-) {
-    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        SectionTitle(row.title, Modifier.padding(start = 56.dp))
-        // Pin the focused poster at the left margin; pressing right slides the row under it.
-        PositionFocusedItem(parentFraction = 0f, offset = 56.dp) {
-            LazyRow(
-                // Left/Right stop at the ends of a row instead of jumping to another part of the screen.
-                modifier = Modifier.focusProperties {
-                    onExit = {
-                        if (requestedFocusDirection == FocusDirection.Left || requestedFocusDirection == FocusDirection.Right) cancelFocusChange()
-                    }
-                },
-                contentPadding = PaddingValues(horizontal = 56.dp, vertical = 14.dp),
-                horizontalArrangement = Arrangement.spacedBy(18.dp),
-            ) {
-                itemsIndexed(row.items, key = { _, it -> "${it.mediaType}-${it.id}" }) { index, item ->
-                    if (row.ranked) RankedPoster(index + 1) { PosterCardFor(row, item, onItemClick, onLongPress, onFocused, focusMemory) }
-                    else PosterCardFor(row, item, onItemClick, onLongPress, onFocused, focusMemory)
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun PosterCardFor(
-    row: HomeRow,
-    item: TmdbItem,
-    onItemClick: (TmdbItem) -> Unit,
-    onLongPress: (Pair<String, String>) -> Unit,
-    onFocused: (Featured) -> Unit,
-    focusMemory: FocusMemory,
-) {
-                    PosterCard(
-                        item = item,
-                        onClick = { onItemClick(item) },
-                        modifier = Modifier
-                            .rememberFocus(itemKey(row, item), focusMemory)
-                            .onFocusChanged { if (it.isFocused) onFocused(item.toFeatured()) },
-                        badge = row.badges["${item.mediaType}-${item.id}"] ?: row.badge,
-                        progress = row.progress["${item.mediaType}-${item.id}"],
-                        // Long-press OK on a Continue watching card offers to remove it.
-                        onLongClick = if (row.title == CONTINUE) ({ onLongPress(item.displayTitle to "${item.mediaType}-${item.id}") }) else null,
-                    )
-}
-
-/** A Top 10 entry: a big rank number over the poster's bottom-left corner. */
-@Composable
-private fun RankedPoster(rank: Int, poster: @Composable () -> Unit) {
-    Box {
-        poster()
-        val big = TextStyle(fontFamily = Manrope, fontWeight = FontWeight.Black, fontSize = 64.sp, lineHeight = 64.sp, letterSpacing = (-3).sp)
-        val place = Modifier.align(Alignment.BottomStart).offset(x = (-10).dp, y = 16.dp).zIndex(2f)
-        // A dark outline first, then the white number on top, so it reads on any poster.
-        Text("$rank", style = big.copy(drawStyle = Stroke(width = 10f), color = Color.Black.copy(alpha = 0.85f)), modifier = place)
-        Text("$rank", style = big.copy(color = Color.White), modifier = place)
-    }
-}
-
-/** The same title can appear in two rows (e.g. Trending and Popular), so the row is part of the key. */
-private fun itemKey(row: HomeRow, item: TmdbItem) = "${row.title}/${item.mediaType}-${item.id}"
-
-private const val CONTINUE = "Continue watching"
-
-/** First launch: the wordmark breathes in, with shimmering placeholder rows below. */
-@Composable
-private fun HomeLoading() {
-    val intro = remember { Animatable(0f) }
-    LaunchedEffect(Unit) { intro.animateTo(1f, tween(700)) }
-    Column(Modifier.fillMaxSize().padding(start = 56.dp, top = 26.dp), verticalArrangement = Arrangement.spacedBy(28.dp)) {
-        Box(Modifier.graphicsLayer { alpha = intro.value; scaleX = 0.9f + 0.1f * intro.value; scaleY = scaleX }) { Wordmark() }
-        Spacer(Modifier.height(170.dp))
-        repeat(2) {
-            Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                Shimmer(Modifier.width(260.dp).height(26.dp), RoundedCornerShape(8.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(18.dp)) {
-                    repeat(7) { Shimmer(Modifier.size(width = 136.dp, height = 204.dp), RoundedCornerShape(12.dp)) }
-                }
+internal fun ShelvesLoading() {
+    Column(Modifier.fillMaxSize().padding(start = PageStart - RailWidth, top = 60.dp), verticalArrangement = Arrangement.spacedBy(26.dp)) {
+        Shimmer(Modifier.width(380.dp).height(80.dp), RoundedCornerShape(10.dp))
+        Shimmer(Modifier.width(520.dp).height(40.dp), RoundedCornerShape(8.dp))
+        Spacer(Modifier.height(20.dp))
+        Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            Shimmer(Modifier.width(240.dp).height(28.dp), RoundedCornerShape(8.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(18.dp)) {
+                repeat(7) { Shimmer(Modifier.size(width = 130.dp, height = 195.dp), RoundedCornerShape(10.dp)) }
             }
         }
     }

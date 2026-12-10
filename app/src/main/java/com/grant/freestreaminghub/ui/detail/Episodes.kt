@@ -1,6 +1,5 @@
 package com.grant.freestreaminghub.ui.detail
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
@@ -32,12 +31,9 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.tv.material3.Border
 import androidx.tv.material3.Card
 import androidx.tv.material3.CardDefaults
 import androidx.tv.material3.ExperimentalTvMaterial3Api
-import androidx.tv.material3.FilterChip
-import androidx.tv.material3.FilterChipDefaults
 import androidx.tv.material3.Glow
 import androidx.tv.material3.Text
 import coil3.compose.AsyncImage
@@ -54,7 +50,7 @@ private val StillShape = RoundedCornerShape(8.dp)
  * Focusing an episode shows its description underneath; OK calls [onEpisodeClick].
  * [playHint] tells the viewer what OK will do.
  */
-@OptIn(ExperimentalTvMaterial3Api::class) // tv-material's FilterChip is still marked experimental.
+@OptIn(ExperimentalTvMaterial3Api::class)
 @Composable
 fun Episodes(
     seasons: List<TmdbSeasonSummary>,
@@ -72,10 +68,7 @@ fun Episodes(
     var focusedEpisode by remember(selectedSeason) { mutableStateOf<TmdbEpisode?>(null) }
 
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Column(modifier = Modifier.padding(start = 48.dp)) {
-            Text("Episodes", color = Color.White, fontSize = 24.sp)
-            Text(playHint, color = Hub.TextFaint, fontSize = 13.sp)
-        }
+        com.grant.freestreaminghub.ui.components.SectionTitle("Episodes", Modifier.padding(start = 56.dp), subtitle = playHint)
 
         if (seasons.size > 1) {
             // Coming back up into the chips lands on the last chip used (the selected season),
@@ -83,26 +76,16 @@ fun Episodes(
             val selectedChip = remember { FocusRequester() }
             LazyRow(
                 modifier = Modifier.focusRestorer(selectedChip),
-                contentPadding = PaddingValues(horizontal = 48.dp, vertical = 4.dp),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                contentPadding = PaddingValues(horizontal = 56.dp, vertical = 4.dp),
+                horizontalArrangement = Arrangement.spacedBy(2.dp),
             ) {
                 items(seasons, key = { it.id }) { season ->
-                    FilterChip(
-                        modifier = if (season.seasonNumber == selectedSeason) Modifier.focusRequester(selectedChip) else Modifier,
+                    com.grant.freestreaminghub.ui.components.TextTab(
+                        season.name.ifBlank { "Season ${season.seasonNumber}" },
                         selected = season.seasonNumber == selectedSeason,
                         onClick = { onSeasonClick(season.seasonNumber) },
-                        // Selected season: a bright fill so it stands out from the others.
-                        colors = FilterChipDefaults.colors(
-                            selectedContainerColor = Color.White.copy(alpha = 0.85f),
-                            selectedContentColor = Color.Black,
-                            focusedContainerColor = Color.White,
-                            focusedContentColor = Color.Black,
-                            focusedSelectedContainerColor = Color.White,
-                            focusedSelectedContentColor = Color.Black,
-                        ),
-                    ) {
-                        Text(season.name.ifBlank { "Season ${season.seasonNumber}" })
-                    }
+                        modifier = if (season.seasonNumber == selectedSeason) Modifier.focusRequester(selectedChip) else Modifier,
+                    )
                 }
             }
         }
@@ -120,7 +103,7 @@ fun Episodes(
             maxLines = 3,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier
-                .padding(horizontal = 48.dp)
+                .padding(horizontal = 56.dp)
                 .fillMaxWidth(0.75f)
                 .height(66.dp),
         )
@@ -141,7 +124,7 @@ fun Episodes(
                     LazyRow(
                         state = rowState,
                         modifier = Modifier.focusRestorer(),
-                        contentPadding = PaddingValues(horizontal = 48.dp, vertical = 10.dp),
+                        contentPadding = PaddingValues(horizontal = 56.dp, vertical = 10.dp),
                         horizontalArrangement = Arrangement.spacedBy(20.dp),
                     ) {
                         items(episodes.episodes, key = { it.id }) { episode ->
@@ -164,6 +147,7 @@ private fun EpisodeCard(episode: TmdbEpisode, onClick: () -> Unit, onFocused: ()
     // On focus, scroll the whole column (still + title + runtime) into view, not just the still.
     val bringIntoView = remember { BringIntoViewRequester() }
     val scope = rememberCoroutineScope()
+    var focused by remember { mutableStateOf(false) }
     Column(
         modifier = Modifier
             .width(240.dp)
@@ -175,16 +159,16 @@ private fun EpisodeCard(episode: TmdbEpisode, onClick: () -> Unit, onFocused: ()
             modifier = Modifier
                 .size(width = 240.dp, height = 135.dp)
                 .onFocusChanged {
+                    focused = it.isFocused
                     if (it.isFocused) {
+                        com.grant.freestreaminghub.ui.components.SoundFx.move()
                         onFocused()
                         scope.launch { bringIntoView.bringIntoView() }
                     }
                 },
             shape = CardDefaults.shape(StillShape),
-            scale = CardDefaults.scale(focusedScale = 1.06f),
-            border = CardDefaults.border(
-                focusedBorder = Border(BorderStroke(3.dp, Color.White), shape = StillShape),
-            ),
+            scale = CardDefaults.scale(focusedScale = 1.05f),
+            border = com.grant.freestreaminghub.ui.components.hubCardBorder(),
             glow = CardDefaults.glow(focusedGlow = Glow.None),
         ) {
             AsyncImage(
@@ -202,9 +186,10 @@ private fun EpisodeCard(episode: TmdbEpisode, onClick: () -> Unit, onFocused: ()
                 }
             }
         }
+        com.grant.freestreaminghub.ui.components.MarqueeBar(focused, Modifier.padding(top = 2.dp))
         Text(
             text = "${episode.episodeNumber}. ${episode.name}",
-            color = Color.White,
+            color = if (focused) Color.White else Hub.TextDim,
             fontSize = 15.sp,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
@@ -226,10 +211,10 @@ private fun RowPlaceholder(text: String) {
         color = Hub.TextDim,
         fontSize = 16.sp,
         modifier = Modifier
-            .padding(start = 48.dp, top = 10.dp)
+            .padding(start = 56.dp, top = 10.dp)
             .height(EpisodeRowHeight),
     )
 }
 
 /** Card (135) + gaps and title/runtime lines + row padding: the height of a loaded episode row. */
-private val EpisodeRowHeight = 215.dp
+private val EpisodeRowHeight = 228.dp

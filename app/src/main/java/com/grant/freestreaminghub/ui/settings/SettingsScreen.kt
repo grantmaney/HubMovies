@@ -72,15 +72,16 @@ import com.grant.freestreaminghub.ui.theme.Hub
 private enum class Section(val title: String) { Playback("Playback"), About("About") }
 
 @Composable
-fun SettingsScreen(onShowTour: () -> Unit = {}, viewModel: SettingsViewModel = viewModel { SettingsViewModel() }) {
+fun SettingsScreen(
+    onShowTour: () -> Unit = {},
+    onNavigate: (com.grant.freestreaminghub.ui.components.Dest) -> Unit = {},
+    viewModel: SettingsViewModel = viewModel { SettingsViewModel() },
+) {
     val playback by viewModel.playback.collectAsStateWithLifecycle()
     var section by rememberSaveable { mutableStateOf(Section.Playback) }
 
-    Row(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(Hub.Ink),
-    ) {
+    com.grant.freestreaminghub.ui.components.RailPage(com.grant.freestreaminghub.ui.components.Dest.Settings, onNavigate) {
+    Row(modifier = Modifier.fillMaxSize()) {
         SectionRail(section, onSection = { section = it })
         // The right side shows whichever section is focused on the left.
         AnimatedContent(
@@ -94,6 +95,7 @@ fun SettingsScreen(onShowTour: () -> Unit = {}, viewModel: SettingsViewModel = v
                 Section.About -> About(onShowTour)
             }
         }
+    }
     }
 }
 
@@ -117,13 +119,13 @@ private fun SectionRail(current: Section, onSection: (Section) -> Unit) {
             .width(300.dp)
             .fillMaxHeight()
             .background(Brush.horizontalGradient(listOf(Hub.Surface, Hub.Ink)))
-            .padding(start = 48.dp, end = 28.dp, top = 40.dp)
+            .padding(start = 28.dp, end = 28.dp, top = 40.dp)
             // Coming in from the right lands on the open section, not whichever item is level with you.
             .focusProperties { onEnter = { if (items.getValue(current).requestFocus()) cancelFocusChange() } }
             .focusGroup(),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Text("Settings", style = MaterialTheme.typography.displaySmall, modifier = Modifier.padding(bottom = 22.dp))
+        com.grant.freestreaminghub.ui.components.PageTitle("Settings", modifier = Modifier.padding(bottom = 22.dp))
         Section.entries.forEach { s ->
             val sub = when (s) {
                 Section.Playback -> "Quality, captions, episodes, display"
@@ -193,7 +195,7 @@ private fun About(onShowTour: () -> Unit) {
             "Movie and TV data from TMDB (themoviedb.org). This product uses the TMDB API but is not endorsed or certified by TMDB.",
             "Subtitles from OpenSubtitles.org.",
             "Intro and credits times from TheIntroDB and IntroDB (community databases).",
-            "Font: Manrope (SIL Open Font License).",
+            "Fonts: Manrope and Instrument Serif (SIL Open Font License).",
             "A personal project. Videos come from third-party websites; this app hosts nothing.",
         ).forEach { Text(it, style = MaterialTheme.typography.bodyMedium, color = Hub.TextFaint) }
         Spacer(Modifier.height(12.dp))

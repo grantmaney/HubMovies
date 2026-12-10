@@ -45,6 +45,9 @@ internal val TourSteps = listOf(
     TourStep("Welcome to Hub Movies", listOf(
         "Every movie and show, playing right here.",
     )),
+    TourStep("Getting around", listOf(
+        "Press Left from any row to open the menu: Search, Home, Movies, Shows, My List and Settings. Back from inside a page goes there too.",
+    )),
     TourStep("Play", listOf(
         "Press Play on any title and it starts in a few seconds. Pick the picture quality in Settings.",
     )),
@@ -52,7 +55,7 @@ internal val TourSteps = listOf(
         "Down: subtitles, quality and speed. Hold Right or Left to fast-forward or rewind. Shows skip intros and roll into the next episode.",
     )),
     TourStep("Continue watching", listOf(
-        "What you started stays at the top of Home. Hold OK on one to remove it. Settings > About shows this tour again.",
+        "What you started stays at the top of Home and in My List. Hold OK on one to remove it. Settings > About shows this tour again.",
     )),
 )
 

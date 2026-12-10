@@ -2,7 +2,10 @@ package com.grant.freestreaminghub.ui.search
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.grant.freestreaminghub.HubApp
 import com.grant.freestreaminghub.data.TmdbClient
+import com.grant.freestreaminghub.data.TopTen
+import kotlinx.coroutines.launch
 import com.grant.freestreaminghub.data.TmdbItem
 import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -51,8 +54,36 @@ class SearchViewModel : ViewModel() {
 
 
     fun onQueryChange(newQuery: String) {
-        _query.value = newQuery
+        _query.value = newQuery.take(60)
     }
+
+    // The on-screen keyboard's keys.
+    fun type(c: Char) = onQueryChange(_query.value + c)
+    fun backspace() = onQueryChange(_query.value.dropLast(1))
+    fun clear() = onQueryChange("")
+
+    /** Searches that led to a title, newest first. */
+    val recent: StateFlow<List<String>> = HubApp.settings.recentSearches.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+
+    /** Remembers the current search (called when one of its results is opened). */
+    fun keepQuery() {
+        val q = _query.value.trim()
+        if (q.length >= 2) viewModelScope.launch { HubApp.settings.addRecentSearch(q) }
+    }
+
+    fun clearRecent() {
+        viewModelScope.launch { HubApp.settings.clearRecentSearches() }
+    }
+
+    /** Before you type: today's US Top 10 shows and movies, alternating. */
+    val popular: StateFlow<List<TmdbItem>> = flow {
+        val (shows, movies) = coroutineScope {
+            val a = async { runCatching { TopTen.load(TopTen.Kind.Shows) }.getOrDefault(emptyList()) }
+            val b = async { runCatching { TopTen.load(TopTen.Kind.Movies) }.getOrDefault(emptyList()) }
+            a.await() to b.await()
+        }
+        emit((0 until maxOf(shows.size, movies.size)).flatMap { listOfNotNull(shows.getOrNull(it), movies.getOrNull(it)) })
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
     /**
      * Results update on every keystroke (after a short pause). The previous results stay on
@@ -83,14 +114,14 @@ class SearchViewModel : ViewModel() {
     private var lastResults: SearchUiState.Results? = null
 
     /** ~300 currently popular movies and shows, fetched once per session for prefix matching. */
-    private var popular: List<TmdbItem>? = null
+    private var pool: List<TmdbItem>? = null
 
-    private suspend fun popularPool(): List<TmdbItem> = popular ?: coroutineScope {
+    private suspend fun popularPool(): List<TmdbItem> = pool ?: coroutineScope {
         val api = TmdbClient.api
         val movies = (1..5).map { p -> async { runCatching { api.popularMovies(p).results.map { it.copy(mediaType = "movie") } }.getOrDefault(emptyList()) } }
         val tv = (1..5).map { p -> async { runCatching { api.popularTv(p).results.map { it.copy(mediaType = "tv") } }.getOrDefault(emptyList()) } }
         val trending = async { runCatching { api.trending().results }.getOrDefault(emptyList()) }
-        (movies.awaitAll().flatten() + tv.awaitAll().flatten() + trending.await()).also { if (it.isNotEmpty()) popular = it }
+        (movies.awaitAll().flatten() + tv.awaitAll().flatten() + trending.await()).also { if (it.isNotEmpty()) pool = it }
     }
 }
 

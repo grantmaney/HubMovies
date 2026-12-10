@@ -143,3 +143,14 @@ data class TmdbRole(val character: String? = null)
 
 @Serializable
 data class TmdbExternalIds(@SerialName("imdb_id") val imdbId: String? = null)
+
+@Serializable
+data class TmdbImageSet(val logos: List<TmdbImageFile> = emptyList())
+
+@Serializable
+data class TmdbImageFile(
+    @SerialName("file_path") val filePath: String,
+    @SerialName("iso_639_1") val language: String? = null,
+    @SerialName("aspect_ratio") val aspectRatio: Double = 1.0,
+    @SerialName("vote_average") val voteAverage: Double = 0.0,
+)

@@ -26,3 +26,18 @@ val Typography = Typography(
     labelMedium = style(13, FontWeight.Bold, spacing = 0.5),
     labelSmall = style(11, FontWeight.Bold, spacing = 0.8),
 )
+
+/**
+ * The "Marquee" display styles (Phase 10): Instrument Serif for titles and headings, like a
+ * cinema bill, with Manrope doing all the reading.
+ */
+object Display {
+    /** A title in the hero when it has no logo art. */
+    val hero = TextStyle(fontFamily = Serif, fontSize = 64.sp, lineHeight = 66.sp, letterSpacing = (-0.5).sp)
+    /** Page titles ("Movies", "My List"). */
+    val page = TextStyle(fontFamily = Serif, fontSize = 52.sp, lineHeight = 56.sp)
+    /** Row and section headings. */
+    val section = TextStyle(fontFamily = Serif, fontSize = 30.sp, lineHeight = 34.sp)
+    /** Italic accents ("Popular searches", taglines). */
+    val accent = TextStyle(fontFamily = Serif, fontStyle = androidx.compose.ui.text.font.FontStyle.Italic, fontSize = 24.sp, lineHeight = 30.sp)
+}

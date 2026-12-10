@@ -20,5 +20,11 @@ object TmdbImages {
     fun profile(path: String?): String? = path?.let { "${BASE}w185$it" }
 
     /** w1280 for full-screen backgrounds. */
+    /** A title's logo art (transparent PNG), sized for a hero. */
+    fun titleLogo(path: String?): String? = path?.let { "${BASE}w500$it" }
+
+    /** A backdrop for cards (smaller and quicker than [backdrop]). */
+    fun backdropCard(path: String?): String? = path?.let { "${BASE}w780$it" }
+
     fun backdrop(path: String?): String? = path?.let { "${BASE}w1280$it" }
 }
