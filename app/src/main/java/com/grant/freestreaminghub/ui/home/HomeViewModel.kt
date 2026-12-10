@@ -139,22 +139,6 @@ class HomeViewModel : ViewModel() {
         retries.value++
     }
 
-    /**
-     * "Surprise me": a random well-rated title from what Home is showing, avoiding the last
-     * few surprises.
-     */
-    fun surprise(): TmdbItem? {
-        val rows = (state.value as? HomeUiState.Success)?.rows.orEmpty().filter { it.title != "Continue watching" }
-        val pool = rows.flatMap { it.items }.distinctBy { "${it.mediaType}-${it.id}" }
-        val good = pool.filter { it.voteAverage >= 7.0 && "${it.mediaType}-${it.id}" !in recentSurprises }.ifEmpty { pool }
-        return good.randomOrNull()?.also {
-            recentSurprises.add("${it.mediaType}-${it.id}")
-            if (recentSurprises.size > 10) recentSurprises.removeAt(0)
-        }
-    }
-
-    private val recentSurprises = mutableListOf<String>()
-
     /** Takes a title ("tv-1234") off Continue watching (forgets its resume point). */
     fun removeFromContinue(titleKey: String) {
         HubApp.appScope.launch { HubApp.library.removeProgress(titleKey) }

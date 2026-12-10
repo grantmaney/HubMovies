@@ -127,7 +127,7 @@ fun HomeScreen(
                 rows = s.rows,
                 onItemClick = onItemClick,
                 onLongPress = { removing = it },
-                nav = NavActions(onSearchClick, onBrowseClick, onSettingsClick, onSurprise = { viewModel.surprise()?.let(onItemClick) }),
+                nav = NavActions(onSearchClick, onBrowseClick, onSettingsClick),
             )
         }
     }
@@ -161,7 +161,6 @@ data class NavActions(
     val onSearch: () -> Unit,
     val onBrowse: () -> Unit,
     val onSettings: () -> Unit,
-    val onSurprise: () -> Unit = {},
 )
 
 @Composable
@@ -256,8 +255,6 @@ private fun TopBar(nav: NavActions, focusMemory: FocusMemory) {
         Spacer(Modifier.weight(1f))
         Clock()
         Spacer(Modifier.width(18.dp))
-        RoundIconButton("\uD83C\uDFB2", nav.onSurprise, Modifier.rememberFocus("nav-surprise", focusMemory))
-        Spacer(Modifier.width(14.dp))
         SearchButton(nav.onSearch, Modifier.rememberFocus("nav-search", focusMemory))
     }
 }
@@ -273,20 +270,6 @@ private fun Clock() {
         }
     }
     Text(now.format(java.time.format.DateTimeFormatter.ofPattern("h:mm")), style = MaterialTheme.typography.titleMedium, color = Hub.TextFaint)
-}
-
-/** A round button with a single glyph (e.g. the dice for Surprise me). */
-@Composable
-private fun RoundIconButton(glyph: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
-    Surface(
-        onClick = { SoundFx.select(); onClick() },
-        modifier = modifier.size(52.dp).onFocusChanged { if (it.isFocused) SoundFx.move() },
-        shape = ClickableSurfaceDefaults.shape(CircleShape),
-        colors = ClickableSurfaceDefaults.colors(containerColor = Hub.Text.copy(alpha = 0.1f), focusedContainerColor = Hub.Text),
-        scale = ClickableSurfaceDefaults.scale(focusedScale = 1.08f),
-    ) {
-        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text(glyph, fontSize = 24.sp) }
-    }
 }
 
 /** A round magnifying-glass button for Search, top right. White when focused. */
