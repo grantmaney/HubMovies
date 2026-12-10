@@ -111,15 +111,24 @@ import androidx.compose.ui.graphics.lerp
 
 /**
  * What's loaded in the player: a video link with its title. [key] names it for resume points
- * ("movie-1234"); [captions] is an optional local .srt file.
+ * ("movie-1234"); [referer] goes with the link's requests; [captions] is an optional local .srt file.
  */
-data class NowPlaying(val key: String, val title: String, val subtitle: String?, val description: String, val url: String, val captions: java.io.File?, val startMs: Long)
+data class NowPlaying(
+    val key: String,
+    val title: String,
+    val subtitle: String?,
+    val description: String,
+    val url: String,
+    val referer: String?,
+    val captions: java.io.File?,
+    val startMs: Long,
+)
 
 class PlayerViewModel(savedStateHandle: SavedStateHandle) : ViewModel() {
     private val route = savedStateHandle.toRoute<PlayerRoute>()
 
     val now: StateFlow<NowPlaying> = MutableStateFlow(
-        NowPlaying(route.key, route.title, route.subtitle.ifBlank { null }, route.description, route.url, captions = null, startMs = route.startMs),
+        NowPlaying(route.key, route.title, route.subtitle.ifBlank { null }, route.description, route.url, route.referer.ifBlank { null }, captions = null, startMs = route.startMs),
     ).asStateFlow()
 
     val prefs: StateFlow<PlaybackPrefs> = HubApp.settings.playback

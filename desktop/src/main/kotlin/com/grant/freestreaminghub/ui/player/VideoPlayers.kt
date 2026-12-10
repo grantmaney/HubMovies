@@ -148,8 +148,10 @@ private class VlcVideoPlayer(private val now: NowPlaying) : VideoPlayer {
     private fun open(startMs: Long) {
         val options = buildList {
             if (startMs > 0) add(":start-time=${startMs / 1000.0}")
-            // A 3 s cushion against a slow Internet Archive server.
+            // A 3 s cushion against a slow server.
             add(":network-caching=3000")
+            // Some streams' servers only answer requests that name the player's site.
+            now.referer?.let { add(":http-referrer=$it") }
         }
         mp?.media()?.play(now.url, *options.toTypedArray())
     }

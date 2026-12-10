@@ -14,7 +14,10 @@ import androidx.media3.common.MimeTypes
 import androidx.media3.common.Player
 import androidx.media3.common.text.CueGroup
 import androidx.media3.common.util.UnstableApi
+import androidx.media3.datasource.DefaultDataSource
+import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
 
@@ -23,10 +26,23 @@ import androidx.media3.ui.PlayerView
 
 /** A player for [now], already loading and set to play (and to start at its resume point). */
 @Composable
+@OptIn(UnstableApi::class)
 fun rememberVideoPlayer(now: NowPlaying): VideoPlayer {
     val context = LocalContext.current
-    return remember { ExoVideoPlayer(ExoPlayer.Builder(context).build(), now) }
+    return remember {
+        // Some streams' servers only answer requests that name the player's site (Referer).
+        val http = DefaultHttpDataSource.Factory()
+            .setUserAgent(BROWSER_UA)
+            .setAllowCrossProtocolRedirects(true)
+            .apply { now.referer?.let { setDefaultRequestProperties(mapOf("Referer" to it)) } }
+        val exo = ExoPlayer.Builder(context)
+            .setMediaSourceFactory(DefaultMediaSourceFactory(DefaultDataSource.Factory(context, http)))
+            .build()
+        ExoVideoPlayer(exo, now)
+    }
 }
+
+private const val BROWSER_UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36"
 
 /** Where the picture is drawn: ExoPlayer's own view, with its controls and caption layer off. */
 @OptIn(UnstableApi::class)

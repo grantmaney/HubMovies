@@ -38,6 +38,13 @@ import androidx.tv.material3.OutlinedButton
 import androidx.tv.material3.Text
 import coil3.compose.AsyncImage
 import com.grant.freestreaminghub.HubApp
+import com.grant.freestreaminghub.data.ScrapedStream
+import com.grant.freestreaminghub.data.ScrapedStreams
+import com.grant.freestreaminghub.ui.PlayerRoute
+import androidx.compose.runtime.produceState
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.flow.first
 import com.grant.freestreaminghub.data.serviceName
 import com.grant.freestreaminghub.data.TmdbDetail
 import com.grant.freestreaminghub.data.rankChoices
@@ -80,7 +87,7 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 
 @Composable
-fun DetailScreen(onItemClick: (TmdbItem) -> Unit = {}, viewModel: DetailViewModel = viewModel { DetailViewModel(createSavedStateHandle()) }) {
+fun DetailScreen(onItemClick: (TmdbItem) -> Unit = {}, onPlayHere: (PlayerRoute) -> Unit = {}, viewModel: DetailViewModel = viewModel { DetailViewModel(createSavedStateHandle()) }) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     // Set when a service can't be opened, which shows the "get the app" dialog.
     var problem by remember { mutableStateOf<LaunchResult?>(null) }
@@ -114,7 +121,7 @@ fun DetailScreen(onItemClick: (TmdbItem) -> Unit = {}, viewModel: DetailViewMode
                 details = s.message,
                 onRetry = viewModel::load,
             )
-            is DetailUiState.Success -> DetailContent(s, viewModel, links, play, onItemClick)
+            is DetailUiState.Success -> DetailContent(s, viewModel, links, play, onItemClick, onPlayHere)
         }
     }
 
@@ -149,8 +156,19 @@ private fun DetailContent(
     links: TitleLinks?,
     play: (WatchProvider, SaOption?, Pair<Int, Int>?) -> Unit,
     onItemClick: (TmdbItem) -> Unit,
+    onPlayHere: (PlayerRoute) -> Unit,
 ) {
     val detail = state.detail
+    // A link the PC's scraper found for this title: plays right here (movies only for now).
+    val key = "${state.mediaType}-${detail.id}"
+    var scrapedChecked by remember(key) { mutableStateOf(false) }
+    val scraped by produceState<ScrapedStream?>(null, key) {
+        value = withContext(Dispatchers.IO) { if (state.mediaType == "movie") ScrapedStreams.find(key) else null }
+        scrapedChecked = true
+    }
+    val resumeAt by produceState(0L, key) {
+        value = HubApp.library.progress.first().firstOrNull { it.id == key && it.isResumable }?.positionMs ?: 0L
+    }
     val selectedSeason by viewModel.selectedSeason.collectAsStateWithLifecycle()
     val episodes by viewModel.episodes.collectAsStateWithLifecycle()
     val myServices by HubApp.settings.myServices.collectAsStateWithLifecycle(initialValue = emptyList())
@@ -221,9 +239,10 @@ private fun DetailContent(
                 verticalArrangement = Arrangement.spacedBy(28.dp),
             ) {
                 item(key = "hero") {
-                    val hasPlay = resume != null || bestProvider != null
-                    LaunchedEffect(hasPlay) {
-                        if (hasPlay && !didFocusPlay) {
+                    val hasPlay = scraped != null || resume != null || bestProvider != null
+                    // Waits for the scraped-link check, so focus lands on Play here when there is one.
+                    LaunchedEffect(hasPlay, scrapedChecked) {
+                        if (hasPlay && scrapedChecked && !didFocusPlay) {
                             runCatching { playFocus.requestFocus() }
                             didFocusPlay = true
                         }
@@ -247,20 +266,35 @@ private fun DetailContent(
                             }
                         },
                     ) {
+                        scraped?.let { s ->
+                            PrimaryButton(if (resumeAt > 0) "\u25B6  Resume here" else "\u25B6  Play here", {
+                                onPlayHere(
+                                    PlayerRoute(
+                                        key = key,
+                                        title = detail.displayTitle,
+                                        url = s.url,
+                                        subtitle = listOfNotNull(s.year, "Movie", s.quality).joinToString("  \u00B7  "),
+                                        description = detail.overview,
+                                        referer = s.referer,
+                                        startMs = resumeAt,
+                                    ),
+                                )
+                            }, Modifier.focusRequester(playFocus))
+                        }
                         if (resume != null) {
                             val (s, gp) = resume
                             val ep = if (s.season != null && s.episode != null) s.season to s.episode else null
                             val link = pkg(gp.second)?.let { p -> if (ep != null) links?.forEpisode(p, ep.first, ep.second) else links?.forApp(p) }
-                            PlayButton(gp.second, gp.first.option, link, exactLinks = links != null, playFocus, lastPlayAt = viewModel.playedAt, onNotes = { playNotes = it }, verbOverride = "Continue" + (s.episodeLabel?.let { " $it" } ?: "")) {
+                            PlayButton(gp.second, gp.first.option, link, exactLinks = links != null, if (scraped == null) playFocus else remember { FocusRequester() }, lastPlayAt = viewModel.playedAt, onNotes = { playNotes = it }, verbOverride = "Continue" + (s.episodeLabel?.let { " $it" } ?: "")) {
                                 play(gp.second, link, ep)
                             }
                         } else if (bestProvider != null) {
-                            PlayButton(bestProvider, bestChoice.option, bestLink, exactLinks = links != null, playFocus, lastPlayAt = viewModel.playedAt, onNotes = { playNotes = it }) {
+                            PlayButton(bestProvider, bestChoice.option, bestLink, exactLinks = links != null, if (scraped == null) playFocus else remember { FocusRequester() }, lastPlayAt = viewModel.playedAt, onNotes = { playNotes = it }) {
                                 play(bestProvider, bestLink, null)
                             }
                         }
                         // Takes focus itself only when there's no Play button.
-                        WatchlistButton(onWatchlist, focusFirst = bestProvider == null && resume == null, onClick = viewModel::toggleWatchlist)
+                        WatchlistButton(onWatchlist, focusFirst = scraped == null && bestProvider == null && resume == null, onClick = viewModel::toggleWatchlist)
                         detail.trailerKey?.let { key -> SecondaryButton("\u25B6  Trailer", { AppLauncher.openTrailer(key) }) }
                     }
                 }

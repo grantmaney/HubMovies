@@ -48,6 +48,9 @@ class HubApp : Application() {
         /** Where downloaded files are cached (caption files, availability answers). */
         val cacheDir: File get() = appContext.cacheDir
 
+        /** The app's own files (streams.json from the scraper). */
+        val dataDir: File get() = appContext.filesDir
+
         /** App-wide settings (my services). Ready before any screen opens. */
         lateinit var settings: SettingsRepository
             private set

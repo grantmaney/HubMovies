@@ -36,10 +36,19 @@ object SettingsRoute
 
 /**
  * The in-app player: [url] is the video link, [key] ("movie-1234") names it for resume points,
- * [subtitle] is the small line over the title ("2004 · Movie").
+ * [subtitle] is the small line over the title ("2004 · Movie"), [referer] is sent with the
+ * link's requests when its server needs one.
  */
 @Serializable
-data class PlayerRoute(val key: String, val title: String, val url: String, val subtitle: String = "", val description: String = "", val startMs: Long = 0)
+data class PlayerRoute(
+    val key: String,
+    val title: String,
+    val url: String,
+    val subtitle: String = "",
+    val description: String = "",
+    val referer: String = "",
+    val startMs: Long = 0,
+)
 
 @Serializable
 data class DetailRoute(val mediaType: String, val id: Int)
@@ -87,7 +96,7 @@ fun AppNavigation() {
             SearchScreen(onItemClick = openDetail)
         }
         composable<DetailRoute> {
-            DetailScreen(onItemClick = openDetail)
+            DetailScreen(onItemClick = openDetail, onPlayHere = { navController.navigate(it) })
         }
     }
 }

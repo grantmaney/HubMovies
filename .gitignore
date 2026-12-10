@@ -16,3 +16,7 @@ local.properties
 /list.txt
 /list.tmp
 /feed_sync.log
+/movie_streams.json
+/movie_scrape.log
+/phone_trigger_topic.txt
+/phone_handled.txt
