@@ -75,12 +75,18 @@ object Discover {
             m?.results.orEmpty().map { it.copy(mediaType = "movie") },
             t?.results.orEmpty().map { it.copy(mediaType = "tv") },
         ).filter { it.posterPath != null } // Posterless results look broken on a TV grid.
+            // "Popular" means popular in the US: within each page, the US-weighted order.
+            .let { if (filters.sort == SortOption.Popular) it.sortedByDescending { t -> UsPopularity.score(t) } else it }
         val lastPage = maxOf(m?.totalPages ?: 0, t?.totalPages ?: 0)
         DiscoverPage(items, hasMore = page < minOf(lastPage, 500)) // TMDB serves at most 500 pages.
     }
 
     private fun params(f: DiscoverFilters, page: Int, isTv: Boolean): Map<String, String> {
         val p = mutableMapOf("page" to page.toString(), "include_adult" to "false")
+        // Only titles you can watch in the US (on a service, free, or to rent/buy): leaves out the
+        // many titles that are popular elsewhere but never came out here.
+        p["watch_region"] = "US"
+        p["with_watch_monetization_types"] = "flatrate|free|ads|rent|buy"
         val dateField = if (isTv) "first_air_date" else "primary_release_date"
         p["sort_by"] = when (f.sort) {
             SortOption.Popular -> "popularity.desc"

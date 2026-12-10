@@ -10,7 +10,7 @@ import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
-import kotlin.math.ln
+import com.grant.freestreaminghub.data.UsPopularity
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -72,7 +72,7 @@ class SearchViewModel : ViewModel() {
                 val prefix = popularPool().filter { it.displayTitle.lowercase().startsWith(q.lowercase()) }
                 val pool = (prefix + found).filter { it.mediaType == "movie" || it.mediaType == "tv" }
                     .distinctBy { "${it.mediaType}-${it.id}" }
-                SearchUiState.Results(q, rank(q, pool)).also { lastResults = it }
+                SearchUiState.Results(q, rankSearch(q, pool)).also { lastResults = it }
             } catch (e: Exception) {
                 if (e is kotlinx.coroutines.CancellationException) throw e
                 SearchUiState.Error("${e::class.simpleName}: ${e.message}")
@@ -92,27 +92,36 @@ class SearchViewModel : ViewModel() {
         val trending = async { runCatching { api.trending().results }.getOrDefault(emptyList()) }
         (movies.awaitAll().flatten() + tv.awaitAll().flatten() + trending.await()).also { if (it.isNotEmpty()) popular = it }
     }
+}
 
-    /**
-     * Popular titles first, at every keystroke. Each result gets a score:
-     *   popularity (how many people are looking at it now) + a little for how many have rated it
-     *   + a bonus when a word in the title starts with what you typed
-     *   + a bigger bonus for an exact title match, but only once you've typed 3+ characters
-     *     (so typing "F" doesn't put a film literally called "F" first).
-     * For 1-2 letters, only titles with a word starting with those letters are kept.
-     */
-    private fun rank(q: String, items: List<TmdbItem>): List<TmdbItem> {
-        val query = q.lowercase().trim()
-        fun words(t: TmdbItem) = t.displayTitle.lowercase().split(Regex("[^\\p{L}\\p{N}]+")).filter { it.isNotEmpty() }
-        fun score(t: TmdbItem): Double {
-            val title = t.displayTitle.lowercase()
-            var s = ln(1 + t.popularity) + 0.35 * ln(1.0 + t.voteCount)
-            if (title.startsWith(query)) s += 1.2 else if (words(t).any { it.startsWith(query) }) s += 0.8
-            if (query.length >= 3 && title == query) s += 2.0
-            if (t.posterPath == null) s -= 2.0
-            return s
+/**
+ * Popular-in-the-US titles first, at every keystroke (UsPopularity), plus how well the name
+ * matches what you typed:
+ *   + the title (a leading "The" ignored) starts with it
+ *   + or every word you typed starts a word in the title ("secret lives" → "The Secret Lives of …")
+ *   + a little for an exact title, once you've typed 3+ characters
+ * Titles that match none of the words you typed are dropped once you've typed a whole word.
+ */
+internal fun rankSearch(q: String, items: List<TmdbItem>): List<TmdbItem> {
+    val query = q.lowercase().trim()
+    val split = Regex("[^\\p{L}\\p{N}]+")
+    val typed = query.split(split).filter { it.isNotEmpty() }
+    fun words(t: TmdbItem) = t.displayTitle.lowercase().split(split).filter { it.isNotEmpty() }
+    fun bare(t: TmdbItem) = words(t).dropWhile { it == "the" || it == "a" || it == "an" }.joinToString(" ")
+    fun match(t: TmdbItem): Double {
+        val w = words(t)
+        val joined = typed.joinToString(" ")
+        return when {
+            bare(t).startsWith(joined) || w.joinToString(" ").startsWith(joined) -> 1.2 + if (query.length >= 3 && bare(t) == joined) 0.5 else 0.0
+            typed.all { p -> w.any { it.startsWith(p) } } -> 0.8
+            else -> 0.0
         }
-        val pool = if (query.length <= 2) items.filter { t -> words(t).any { it.startsWith(query) } } else items
-        return pool.sortedByDescending(::score).take(40)
     }
+    fun score(t: TmdbItem): Double {
+        var s = UsPopularity.score(t) + match(t)
+        if (t.posterPath == null) s -= 2.0
+        return s
+    }
+    val pool = if (query.length <= 2) items.filter { t -> words(t).any { it.startsWith(query) } } else items
+    return pool.sortedByDescending(::score).take(40)
 }

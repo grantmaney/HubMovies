@@ -33,6 +33,10 @@ data class TmdbItem(
     /** TMDB's popularity score (higher = more people looking at it right now). */
     val popularity: Double = 0.0,
     @SerialName("vote_count") val voteCount: Int = 0,
+    /** Language it was made in ("en", "ko", ...). */
+    @SerialName("original_language") val originalLanguage: String? = null,
+    /** Shows only: countries it comes from ("US", "GB", ...). */
+    @SerialName("origin_country") val originCountry: List<String> = emptyList(),
 ) {
     /** The title to show, whichever field TMDB filled in. */
     val displayTitle: String get() = title ?: name ?: "Untitled"
