@@ -10,6 +10,7 @@ import com.grant.freestreaminghub.data.MediaFilter
 import com.grant.freestreaminghub.data.SortOption
 import com.grant.freestreaminghub.data.Recommender
 import com.grant.freestreaminghub.data.TmdbClient
+import com.grant.freestreaminghub.data.TopTen
 import com.grant.freestreaminghub.data.TmdbItem
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
@@ -39,6 +40,8 @@ data class HomeRow(
     val progress: Map<String, Float> = emptyMap(),
     /** Per-poster badges ("type-id" -> text), e.g. "97% MATCH". Wins over [badge]. */
     val badges: Map<String, String> = emptyMap(),
+    /** A Top 10: a big rank number beside each poster. */
+    val ranked: Boolean = false,
 ) {
     val isEmpty: Boolean get() = items.isEmpty()
 }
@@ -168,6 +171,8 @@ class HomeViewModel : ViewModel() {
                 if (watched.isEmpty()) null else Recommender.build(watched, exclude = watchlist.map { it.key }.toSet())
             }.getOrNull()
         }
+        val topShows = async { runCatching { TopTen.load(TopTen.Kind.Shows) }.getOrNull() }
+        val topFilms = async { runCatching { TopTen.load(TopTen.Kind.Movies) }.getOrNull() }
         val trending = async { api.trending().results.filter { it.mediaType != "person" } }
         val movies = async { api.popularMovies().results.map { it.copy(mediaType = "movie") } }
         val tv = async { api.popularTv().results.map { it.copy(mediaType = "tv") } }
@@ -179,6 +184,8 @@ class HomeViewModel : ViewModel() {
         val picks = fy?.topPicks?.map { it.item }.orEmpty()
         buildList {
             if (picks.isNotEmpty()) add(HomeRow("Top picks for you", items = picks))
+            topShows.await()?.let { add(HomeRow("Top 10 shows in the U.S. today", it, ranked = true)) }
+            topFilms.await()?.let { add(HomeRow("Top 10 movies in the U.S. today", it, ranked = true)) }
             add(HomeRow(TRENDING, trending.await()))
             add(HomeRow("Popular movies", movies.await()))
             add(HomeRow("Popular shows", tv.await()))

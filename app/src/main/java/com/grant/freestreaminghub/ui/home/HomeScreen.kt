@@ -1,5 +1,11 @@
 package com.grant.freestreaminghub.ui.home
 
+import com.grant.freestreaminghub.ui.theme.Manrope
+import androidx.compose.foundation.layout.offset
+import androidx.compose.ui.zIndex
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.foundation.lazy.itemsIndexed
 import com.grant.freestreaminghub.HubApp
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
@@ -355,7 +361,24 @@ private fun MediaRow(
                 contentPadding = PaddingValues(horizontal = 56.dp, vertical = 14.dp),
                 horizontalArrangement = Arrangement.spacedBy(18.dp),
             ) {
-                items(row.items, key = { "${it.mediaType}-${it.id}" }) { item ->
+                itemsIndexed(row.items, key = { _, it -> "${it.mediaType}-${it.id}" }) { index, item ->
+                    if (row.ranked) RankedPoster(index + 1) { PosterCardFor(row, item, onItemClick, onLongPress, onFocused, focusMemory) }
+                    else PosterCardFor(row, item, onItemClick, onLongPress, onFocused, focusMemory)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun PosterCardFor(
+    row: HomeRow,
+    item: TmdbItem,
+    onItemClick: (TmdbItem) -> Unit,
+    onLongPress: (Pair<String, String>) -> Unit,
+    onFocused: (Featured) -> Unit,
+    focusMemory: FocusMemory,
+) {
                     PosterCard(
                         item = item,
                         onClick = { onItemClick(item) },
@@ -367,9 +390,18 @@ private fun MediaRow(
                         // Long-press OK on a Continue watching card offers to remove it.
                         onLongClick = if (row.title == CONTINUE) ({ onLongPress(item.displayTitle to "${item.mediaType}-${item.id}") }) else null,
                     )
-                }
-            }
-        }
+}
+
+/** A Top 10 entry: a big rank number over the poster's bottom-left corner. */
+@Composable
+private fun RankedPoster(rank: Int, poster: @Composable () -> Unit) {
+    Box {
+        poster()
+        val big = TextStyle(fontFamily = Manrope, fontWeight = FontWeight.Black, fontSize = 64.sp, lineHeight = 64.sp, letterSpacing = (-3).sp)
+        val place = Modifier.align(Alignment.BottomStart).offset(x = (-10).dp, y = 16.dp).zIndex(2f)
+        // A dark outline first, then the white number on top, so it reads on any poster.
+        Text("$rank", style = big.copy(drawStyle = Stroke(width = 10f), color = Color.Black.copy(alpha = 0.85f)), modifier = place)
+        Text("$rank", style = big.copy(color = Color.White), modifier = place)
     }
 }
 
