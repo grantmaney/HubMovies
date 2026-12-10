@@ -28,7 +28,7 @@ A custom Android TV app for my TCL Google TV: one place to browse and search vir
 4. **My services** (set in Settings) personalize the home page and filters, but search always covers everything.
 5. **For you:** a short taste quiz on first launch plus my activity drive recommendations (no paid AI).
 6. **Live sports:** current games as poster-style cards with scores and channels; select one to open the app that's carrying it.
-7. **Public-domain classics** play right inside the app.
+7. ~~Public-domain classics~~ (removed 2026-12-09). Movies from Grant's stream site play right inside the app (scraper, Play here).
 
 ## Phases
 Each phase ends with something that works, checked on the emulator during development and by Grant on the TV at the end of the phase (a short "TV check" list).
@@ -56,7 +56,7 @@ Each phase ends with something that works, checked on the emulator during develo
 - Play goes straight to the movie or the specific episode; cache responses to stay inside free limits
 - Fallbacks stay in place when a link is missing
 
-### Phase 6: Classics Library (Public Domain)
+### Phase 6: Classics Library (Public Domain) (removed 2026-12-09; the player stays for scraped streams)
 - Internet Archive public-domain feature films: "Classics" row and detail pages
 - In-app playback with ExoPlayer (play/pause, seek, resume)
 
@@ -82,9 +82,14 @@ Each phase ends with something that works, checked on the emulator during develo
 
 ## Status (update after every session)
 - **2026-10-08: split.** This project is now **Hub Movies** (movies & TV only; sports code removed: Sports/Game pages, live streams, Multi-View, betting, teams, feed sync script). Sports continues as Hub Sports in `C:\Dev\projects\FreeStreamingHub`. Not on the TV; local git only; Grant copies `local.properties` in. Entries below are history from before the split.
-- **Current phase:** All phases (1–9) built. 2026-12-07: Sports LIVE's design brought over, plus a Windows app. Emulator and PC only; nothing installed on the TV (Grant: not yet).
-- **Next step:** Grant runs `scripts\install_desktop.cmd` (Start menu + desktop "Hub Movies" shortcuts) and tries the Windows app; then decide what's next
+- **Current phase:** All phases (1–9) built. 2026-12-07: Sports LIVE's design + a Windows app. 2026-12-09: Classics removed; movie scraper for Grant's stream site (one test title) with a phone trigger. Emulator and PC only; nothing installed on the TV (Grant: not yet).
+- **Next step:** Grant sets up the phone side (run `scripts\setup_phone_trigger.cmd`; iPhone Shortcut + ntfy app, steps below) and reinstalls the Windows app (`scripts\install_desktop.cmd`) to get Play here. Then the full scrape: every movie (and shows: /watch/tv/...) matched by TMDB id, links refreshed on demand since they expire after ~6 h, and a way to get streams.json to the TV
 - **Done (latest first):**
+  - Movie scraper + phone trigger (2026-12-09):
+    - Classics removed (73e76d4): Home row, Classics page, film pages, Internet Archive code, tour step, credits, auto-play next. The player stays (ui/player) and plays any link from its route (key, title, url, referer); Continue watching shows in-app progress saved under movie-/tv- keys
+    - Scraper (e12acbc): `scripts/movie_scraper.py [titles...]` (default: The Polar Express). The site (STREAM_FEED_URL) is TMDB-based: search /search?q=, title pages /movies/<tmdb id>-<slug>, player /watch/movie/<tmdb id> embeds a third-party player whose HLS playlist (1080p, fMP4 segments) the headless browser catches. The playlist needs a Referer of the player's site (403 without); segments don't. Links carry an expiry ~6 h out. Output: movie_streams.json (repo root) + %APPDATA%\HubMovies\streams.json (Windows app). Log: movie_scrape.log (titles/counts only). Polar Express: found in 7 s
+    - App: a title's page shows "Play here" (focused first) when streams.json has an unexpired link; ExoPlayer and VLC send the Referer. Checked off-screen in the Windows app: The Polar Express plays (opening snow scene, skip ahead works)
+    - Phone trigger: `scripts/movie_phone_trigger.py` listens on its own ntfy topic (phone_trigger_topic.txt, git-ignored, separate from Hub Sports'); message "scrape" runs the default title, "scrape: Elf, Home Alone" runs those; replies on <topic>-done. Simulated press: reply in 7 s. No schedule. Startup shortcut: Grant runs scripts\setup_phone_trigger.cmd (Claude's attempt was blocked by the permission check)
   - Sports LIVE design + Windows app (2026-12-07):
     - Design (5cb4007): Sports LIVE's palette (graphite + scoreboard amber, one accent, red only for errors), floodlit-night backdrop with grain, lit card edges, no focus glows, 12sp sentence-case tags; play-mark logo + "Hub Movies" wordmark, new icon and TV banner (scripts/make_logo.py; no colored "Movies" tag: white "Hub" + orange pill looked like another site's logo); first-start welcome tour on Home ending at My services (Settings › About › Show the welcome tour); Sports LIVE's quiet UI sounds; About fixed (Hub Movies name, ESPN credit gone)
     - Refactor (2d252f2): shared code has no Android Context (repositories take a DataStore, AppLauncher has no Context, HubApp.cacheDir); Classics player behind a VideoPlayer interface (ExoPlayer on the TV); every ViewModel built with an explicit factory (needed off Android)
@@ -136,10 +141,15 @@ Each phase ends with something that works, checked on the emulator during develo
   - UI sounds: volume/feel on the TV speakers (Settings → Playback & sounds to turn off)
   - Settings → My services → Detect from this TV (services were reset by the earlier reinstall)
   - Multi-View with 4 streams: do all 4 play smoothly (the TV has a limited number of video decoders)? Does sound switch cleanly as you move? Do boxes stay full-size when a stream changes quality (the emulator drew one box small after a quality drop)?
+- **Phone setup (Grant):** open phone_trigger_topic.txt in the repo root yourself (it's the secret; don't paste it anywhere public). iPhone Shortcuts: new Shortcut with "Get Contents of URL", URL https://ntfy.sh/<topic>, Method POST, Request Body: Text "scrape" (or "scrape: Title 1, Title 2"). ntfy app: subscribe to <topic>-done for the result. Works while the PC is awake (it sleeps after 20 idle min)
 - **Optional keys (app works without them):**
   - STREAMING_API_KEY (+ STREAMING_API_SOURCE=rapidapi if from RapidAPI) for exact movie/episode Play links
-  - SPORTS_STREAM_FEED_URL: playlist URL for the Live streams rows (must be https://; Android blocks plain http)
+  - STREAM_FEED_URL: the stream site's home page (https://), read only by scripts/movie_scraper.py (not built into the app)
 - **Open issues:**
+  - Scraped links expire ~6 h after a scrape; Play here disappears once they do (press the phone Shortcut again). The TV app doesn't get streams.json yet (PC only)
+  - A phone press while the PC sleeps waits until it wakes (no wake task, by choice: no schedules)
+  - The scraper picks the search result whose address matches the title exactly (so "The Polar Express", not "The Polar Express 2"); titles with unusual punctuation may fall back to the first result (logged)
+  - Claude's test runs can read local.properties since 2026-12-09 (Grant allowed it) but never print values
   - Windows app: not yet run in a real window by Grant (off-screen checks only; Esc/back and the mouse back button can't be tested off-screen). A 2026-12-07 test run pressed Play and opened paramountplus.com in Grant's browser; test runs now print links instead
   - Windows app: Netflix/Hulu/etc. websites may ask you to sign in; website search pages are only used for services where the address format is known
   - Pick sources are public web pages (CBS, Covers); if a site changes its layout, that source disappears until its parser is updated (BettingParserTest shows which). Action Network's public-betting % is paywalled, so bettor % comes from Covers contest players. NBA picks are thin in preseason
