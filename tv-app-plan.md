@@ -76,6 +76,7 @@ Each phase ends with something that works, checked on the emulator during develo
 - Performance pass on the TV; pin the app to the front of the Google TV apps row
 
 ### Later ideas (not now)
+- On-demand stream links (Grant, 2026-12-09: good idea, later): Play asks for a fresh link at press time (~1.5 s by opening the site's embedded player directly by TMDB id, images/video blocked), no full scrape needed. Not now: Grant doesn't want the PC/laptop serving lookups on demand. A TV-side lookup (hidden WebView on the TV) would avoid that
 - Live TV with antenna + network tuner
 - Profiles, voice search
 - Optional real AI recommendations (would need a paid API)
