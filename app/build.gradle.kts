@@ -15,6 +15,12 @@ val localProps = Properties().apply {
 val tmdbReadToken: String = localProps.getProperty("TMDB_READ_TOKEN", "").trim()
 // The stream site Play finds each title's video on (its home page). Never printed or committed.
 val streamSiteUrl: String = localProps.getProperty("STREAM_FEED_URL", "").trim().trimEnd('/')
+// Where the app looks for a newer version: hubmovies_update.json in the release gist that
+// scripts/publish_update.py made (its id + owner in scripts/release_gist.txt, git-ignored).
+// No file yet = in-app updates off.
+val updateInfoUrl: String = rootProject.file("scripts/release_gist.txt").takeIf { it.exists() }
+    ?.readText()?.trim()?.split(Regex("\\s+"))?.takeIf { it.size == 2 }
+    ?.let { (id, owner) -> "https://gist.githubusercontent.com/$owner/$id/raw/hubmovies_update.json" } ?: ""
 
 android {
     namespace = "com.grant.freestreaminghub"
@@ -27,20 +33,39 @@ android {
         applicationId = "com.grant.hubmovies"
         minSdk = 28
         targetSdk = 37
-        versionCode = 1
-        versionName = "1.0"
+        // Raise versionCode for every build that goes on a TV: in-app updates compare it, and
+        // Google TV's home screen caches an app's name and banner per versionCode.
+        versionCode = 2
+        versionName = "1.1"
 
         // Generates BuildConfig.TMDB_READ_TOKEN at build time.
         // The generated file lives under app/build/, which is git-ignored.
         buildConfigField("String", "TMDB_READ_TOKEN", "\"$tmdbReadToken\"")
         buildConfigField("String", "STREAM_SITE_URL", "\"$streamSiteUrl\"")
+        buildConfigField("String", "UPDATE_INFO_URL", "\"$updateInfoUrl\"")
+    }
+
+    // The app's permanent signing key (2026-12-10, for sharing with Downloader): a copy of this
+    // PC's debug key (so the TV already running it updates in place) with its own random
+    // password, in C:\Dev\keys (outside the repo; password in the .pass file, never printed).
+    // Every update must be signed with it or TVs refuse it: back that folder up. Machines without
+    // it sign release builds with the debug key.
+    val releaseKey = file("C:/Dev/keys/hubmovies-release.jks")
+    val releasePass = file("C:/Dev/keys/hubmovies-release.pass")
+    signingConfigs {
+        if (releaseKey.exists() && releasePass.exists()) {
+            create("release") {
+                storeFile = releaseKey
+                storePassword = releasePass.readText().trim()
+                keyAlias = "androiddebugkey"
+                keyPassword = releasePass.readText().trim()
+            }
+        }
     }
 
     buildTypes {
         release {
-            // Personal app, never published: sign release builds with the debug key so the
-            // optimized build installs on the emulator/TV without a separate release keystore.
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.findByName("release") ?: signingConfigs.getByName("debug")
             optimization {
                 enable = true
                 packageScope = setOf("androidx.**", "kotlin.**", "kotlinx.**")

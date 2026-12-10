@@ -29,6 +29,7 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import kotlinx.coroutines.launch
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -199,6 +200,32 @@ private fun About(onShowTour: () -> Unit) {
             "A personal project. Videos come from third-party websites; this app hosts nothing.",
         ).forEach { Text(it, style = MaterialTheme.typography.bodyMedium, color = Hub.TextFaint) }
         Spacer(Modifier.height(12.dp))
-        com.grant.freestreaminghub.ui.components.SecondaryButton("Show the welcome tour", onShowTour)
+        androidx.compose.foundation.layout.Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+            com.grant.freestreaminghub.ui.components.SecondaryButton("Show the welcome tour", onShowTour)
+            UpdateCheck()
+        }
+    }
+}
+
+/** "Check for updates" with the result beside it (TV builds with a release gist only). */
+@Composable
+private fun UpdateCheck() {
+    if (com.grant.freestreaminghub.data.AppInstaller.updateInfoUrl == null) return
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    var checked by remember { mutableStateOf<String?>(null) }
+    androidx.compose.foundation.layout.Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+        com.grant.freestreaminghub.ui.components.SecondaryButton("Check for updates", {
+            checked = "Checking…"
+            scope.launch {
+                com.grant.freestreaminghub.data.Updates.dismissed.value = null
+                com.grant.freestreaminghub.data.Updates.check()
+                checked = when {
+                    com.grant.freestreaminghub.data.Updates.lastCheckOk != true -> "Couldn't check. Try again later."
+                    com.grant.freestreaminghub.data.Updates.state.value is com.grant.freestreaminghub.data.Updates.State.Available -> null
+                    else -> "You have the newest version."
+                }
+            }
+        })
+        checked?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = Hub.TextDim) }
     }
 }

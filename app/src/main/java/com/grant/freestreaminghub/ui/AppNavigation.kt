@@ -71,6 +71,7 @@ fun AppNavigation() {
     // Remembers the back stack. The remote's Back button pops it automatically.
     val navController = rememberNavController()
 
+    androidx.compose.foundation.layout.Box {
     NavHost(
         navController = navController,
         startDestination = HomeRoute,
@@ -145,5 +146,8 @@ fun AppNavigation() {
         composable<DetailRoute> {
             DetailScreen(onItemClick = openDetail, onPlay = { navController.navigate(it) })
         }
+    }
+    // A newer version on offer (TVs that got the app with Downloader): its steps over any page.
+    com.grant.freestreaminghub.ui.components.UpdateHost()
     }
 }

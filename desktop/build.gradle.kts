@@ -22,6 +22,7 @@ plugins {
 val platformFiles = listOf(
     "com/grant/freestreaminghub/MainActivity.kt",
     "com/grant/freestreaminghub/HubApp.kt",
+    "com/grant/freestreaminghub/data/AppInstaller.kt",
     "com/grant/freestreaminghub/ui/components/SoundFx.kt",
     "com/grant/freestreaminghub/ui/detail/AppLauncher.kt",
     "com/grant/freestreaminghub/ui/theme/Fonts.kt",

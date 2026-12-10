@@ -20,3 +20,6 @@ local.properties
 /movie_scrape.log
 /phone_trigger_topic.txt
 /phone_handled.txt
+
+# Release gist id for publish_update.py (Downloader / in-app updates)
+scripts/release_gist.txt

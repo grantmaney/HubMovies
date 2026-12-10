@@ -3,6 +3,8 @@
     xmlns:tools="http://schemas.android.com/tools">
 
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- In-app updates (data/Updates.kt): hands a downloaded update to Android's installer. -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 
     <!-- Android 11+ hides other installed apps by default. Ask to see only apps that can be
          launched (TV and regular launchers), so we can check whether a streaming app is
@@ -51,6 +53,7 @@
                 <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
             </intent-filter>
         </activity>
+        <receiver android:name=".data.InstallResultReceiver" android:exported="false" />
     </application>
 
 </manifest>
