@@ -51,9 +51,6 @@ internal val TourSteps = listOf(
     TourStep("Continue watching", listOf(
         "What you started stays at the top of Home. Hold OK on one to remove it.",
     )),
-    TourStep("Classics", listOf(
-        "Public-domain films that play right here, no other app needed.",
-    )),
     TourStep("Your services", listOf(
         "Pick the services you have, and Home and Play put them first. Settings > About shows this tour again.",
     )),

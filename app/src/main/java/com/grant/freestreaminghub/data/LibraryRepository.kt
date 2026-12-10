@@ -7,7 +7,7 @@ import androidx.datastore.preferences.core.stringSetPreferencesKey
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 
-/** How far into a classic the viewer got. */
+/** How far into a title played in the app the viewer got. */
 data class WatchProgress(val id: String, val title: String, val positionMs: Long, val durationMs: Long, val updatedAt: Long, val year: String? = null) {
     val fraction: Float get() = if (durationMs > 0) (positionMs.toFloat() / durationMs).coerceIn(0f, 1f) else 0f
     /** Worth offering "Resume": past the opening minute and not at the credits. */
@@ -32,7 +32,7 @@ data class Started(val title: SavedTitle, val provider: String, val season: Int?
 
 /**
  * Personal data kept only on this TV: watchlist, titles you started in a streaming app (which
- * drive "Top picks for you" and Continue watching), and resume points for classics. Each record is one tab-separated string in a string set.
+ * drive "Top picks for you" and Continue watching), and resume points for titles played in the app. Each record is one tab-separated string in a string set.
  */
 class LibraryRepository(private val store: DataStore<Preferences>) {
     private val progressKey = stringSetPreferencesKey("progress")
@@ -56,7 +56,7 @@ class LibraryRepository(private val store: DataStore<Preferences>) {
         set.filterNot { decodeStarted(it)?.title?.key == key }.toSet()
     }
 
-    // ---- Classics resume points ----
+    // ---- Resume points (in-app player) ----
 
     val progress: Flow<List<WatchProgress>> = store.data.map { p ->
         p[progressKey].orEmpty().mapNotNull(::decodeProgress).sortedByDescending { it.updatedAt }
@@ -111,7 +111,7 @@ class LibraryRepository(private val store: DataStore<Preferences>) {
         return Started(t, p.getOrElse(5) { "" }, p.getOrNull(6)?.toIntOrNull(), p.getOrNull(7)?.toIntOrNull())
     }
 
-    /** Removes classics progress (e.g. "Remove from Continue watching"). */
+    /** Removes a resume point (e.g. "Remove from Continue watching"). */
     suspend fun removeProgress(id: String) = edit(progressKey) { set -> set.filterNot { it.startsWith("$id\t") }.toSet() }
 
     private fun decodeProgress(raw: String): WatchProgress? {

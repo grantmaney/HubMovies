@@ -1,4 +1,4 @@
-package com.grant.freestreaminghub.ui.classics
+package com.grant.freestreaminghub.ui.player
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Box
@@ -58,7 +58,7 @@ fun VideoSurface(player: VideoPlayer, modifier: Modifier = Modifier) {
     val p = player as VlcVideoPlayer
     if (p.missingVlc) {
         Box(modifier, contentAlignment = Alignment.Center) {
-            Text("Classics play through VLC. Install it from videolan.org, then try again.", style = MaterialTheme.typography.titleMedium)
+            Text("Videos play through VLC. Install it from videolan.org, then try again.", style = MaterialTheme.typography.titleMedium)
         }
         return
     }
@@ -151,7 +151,7 @@ private class VlcVideoPlayer(private val now: NowPlaying) : VideoPlayer {
             // A 3 s cushion against a slow Internet Archive server.
             add(":network-caching=3000")
         }
-        mp?.media()?.play(now.detail.videoUrl ?: return, *options.toTypedArray())
+        mp?.media()?.play(now.url, *options.toTypedArray())
     }
 
     override val currentPosition: Long

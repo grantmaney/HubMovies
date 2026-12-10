@@ -54,11 +54,8 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import coil3.compose.AsyncImage
-import com.grant.freestreaminghub.data.ClassicItem
 import com.grant.freestreaminghub.data.TmdbImages
-import com.grant.freestreaminghub.data.queueAfter
 import com.grant.freestreaminghub.data.TmdbItem
-import com.grant.freestreaminghub.ui.classics.ClassicCard
 import com.grant.freestreaminghub.ui.components.ErrorMessage
 import com.grant.freestreaminghub.ui.components.FocusMemory
 import com.grant.freestreaminghub.ui.components.HubBackground
@@ -101,22 +98,17 @@ private fun TmdbItem.toFeatured() = Featured(
     imageUrl = TmdbImages.backdrop(backdropPath) ?: TmdbImages.poster(posterPath),
 )
 
-private fun ClassicItem.toFeatured() =
-    Featured(title, listOfNotNull(year, "Classic film", "Plays right here").joinToString("  ·  "), "", imageUrl)
-
 @Composable
 fun HomeScreen(
     onItemClick: (TmdbItem) -> Unit,
     onSearchClick: () -> Unit,
     onBrowseClick: () -> Unit,
     onSettingsClick: () -> Unit,
-    onClassicsClick: () -> Unit,
-    onClassicClick: (ClassicItem, String) -> Unit,
     viewModel: HomeViewModel = viewModel { HomeViewModel() },
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
-    // Set by a long-press on a Continue watching card: (title, classic id, streaming key).
-    var removing by remember { mutableStateOf<Triple<String, String?, String?>?>(null) }
+    // Set by a long-press on a Continue watching card: (title, "movie-1234").
+    var removing by remember { mutableStateOf<Pair<String, String>?>(null) }
     HubBackground {
         when (val s = state) {
             HomeUiState.Loading -> HomeLoading()
@@ -129,9 +121,8 @@ fun HomeScreen(
                 rows = s.rows,
                 hasServices = s.hasServices,
                 onItemClick = onItemClick,
-                onClassicClick = onClassicClick,
                 onLongPress = { removing = it },
-                nav = NavActions(onSearchClick, onBrowseClick, onClassicsClick, onSettingsClick, onSurprise = { viewModel.surprise()?.let(onItemClick) }),
+                nav = NavActions(onSearchClick, onBrowseClick, onSettingsClick, onSurprise = { viewModel.surprise()?.let(onItemClick) }),
             )
         }
     }
@@ -147,13 +138,13 @@ fun HomeScreen(
             onSkip = { finish() },
         )
     }
-    removing?.let { (title, classicId, key) ->
+    removing?.let { (title, key) ->
         GetAppDialog(
             title = "Remove from Continue watching?",
             message = "\"$title\" will be taken off your Continue watching row. You can still find it with Search.",
             confirmLabel = "Remove",
             onConfirm = {
-                viewModel.removeFromContinue(classicId, key)
+                viewModel.removeFromContinue(key)
                 removing = null
             },
             onDismiss = { removing = null },
@@ -165,7 +156,6 @@ fun HomeScreen(
 data class NavActions(
     val onSearch: () -> Unit,
     val onBrowse: () -> Unit,
-    val onClassics: () -> Unit,
     val onSettings: () -> Unit,
     val onSurprise: () -> Unit = {},
 )
@@ -175,18 +165,14 @@ private fun HomeContent(
     rows: List<HomeRow>,
     hasServices: Boolean,
     onItemClick: (TmdbItem) -> Unit,
-    onClassicClick: (ClassicItem, String) -> Unit,
-    onLongPress: (Triple<String, String?, String?>) -> Unit,
+    onLongPress: (Pair<String, String>) -> Unit,
     nav: NavActions,
 ) {
-    val firstKey = rows.firstOrNull()?.let { r ->
-        // Classics are drawn first in a row, so they come first here too.
-        r.classics.firstOrNull()?.let { "${r.title}/${it.id}" } ?: r.items.firstOrNull()?.let { itemKey(r, it) }
-    }
+    val firstKey = rows.firstOrNull()?.let { r -> r.items.firstOrNull()?.let { itemKey(r, it) } }
     val focusMemory = rememberFocusMemory(initialKey = firstKey)
 
     // The hero follows focus, but waits a moment so fast scrolling doesn't flicker images.
-    val initial = rows.firstOrNull()?.let { r -> r.classics.firstOrNull()?.toFeatured() ?: r.items.firstOrNull()?.toFeatured() }
+    val initial = rows.firstOrNull()?.items?.firstOrNull()?.toFeatured()
     var focused by remember { mutableStateOf(initial) }
     var featured by remember { mutableStateOf(initial) }
     LaunchedEffect(focused) {
@@ -207,12 +193,12 @@ private fun HomeContent(
                     verticalArrangement = Arrangement.spacedBy(14.dp),
                 ) {
                     items(rows, key = { it.title }) { row ->
-                        MediaRow(row, onItemClick, onClassicClick, onLongPress, onFocused = { focused = it }, focusMemory = focusMemory)
+                        MediaRow(row, onItemClick, onLongPress, onFocused = { focused = it }, focusMemory = focusMemory)
                     }
                     item(key = "attribution") {
                         Text(
                             "Movie and TV data from TMDB. This product uses the TMDB API but is not endorsed or " +
-                                "certified by TMDB. Streaming availability from JustWatch. Classics from the Internet Archive.",
+                                "certified by TMDB. Streaming availability from JustWatch.",
                             style = MaterialTheme.typography.bodySmall,
                             color = Hub.TextFaint,
                             modifier = Modifier.padding(horizontal = 56.dp, vertical = 12.dp),
@@ -263,7 +249,6 @@ private fun TopBar(nav: NavActions, focusMemory: FocusMemory) {
         Spacer(Modifier.width(32.dp))
         NavItem("Home", onClick = {}, selected = true, modifier = Modifier.rememberFocus("nav-home", focusMemory))
         NavItem("Browse", nav.onBrowse, Modifier.rememberFocus("nav-browse", focusMemory))
-        NavItem("Classics", nav.onClassics, Modifier.rememberFocus("nav-classics", focusMemory))
         NavItem("Settings", nav.onSettings, Modifier.rememberFocus("nav-settings", focusMemory))
         Spacer(Modifier.weight(1f))
         Clock()
@@ -355,8 +340,7 @@ private fun HeroText(featured: Featured?, hasServices: Boolean) {
 private fun MediaRow(
     row: HomeRow,
     onItemClick: (TmdbItem) -> Unit,
-    onClassicClick: (ClassicItem, String) -> Unit,
-    onLongPress: (Triple<String, String?, String?>) -> Unit,
+    onLongPress: (Pair<String, String>) -> Unit,
     onFocused: (Featured) -> Unit,
     focusMemory: FocusMemory,
 ) {
@@ -374,18 +358,6 @@ private fun MediaRow(
                 contentPadding = PaddingValues(horizontal = 56.dp, vertical = 14.dp),
                 horizontalArrangement = Arrangement.spacedBy(18.dp),
             ) {
-                items(row.classics, key = { "c-${it.id}" }) { item ->
-                    ClassicCard(
-                        item = item,
-                        onClick = { onClassicClick(item, queueAfter(item, row.classics)) },
-                        progress = row.progress[item.id],
-                        // Long-press OK on a Continue watching card offers to remove it.
-                        onLongClick = if (row.title == CONTINUE) ({ onLongPress(Triple(item.title, item.id, null)) }) else null,
-                        modifier = Modifier
-                            .rememberFocus("${row.title}/${item.id}", focusMemory)
-                            .onFocusChanged { if (it.isFocused) onFocused(item.toFeatured()) },
-                    )
-                }
                 items(row.items, key = { "${it.mediaType}-${it.id}" }) { item ->
                     PosterCard(
                         item = item,
@@ -395,7 +367,8 @@ private fun MediaRow(
                             .onFocusChanged { if (it.isFocused) onFocused(item.toFeatured()) },
                         badge = row.badges["${item.mediaType}-${item.id}"] ?: row.badge,
                         progress = row.progress["${item.mediaType}-${item.id}"],
-                        onLongClick = if (row.title == CONTINUE) ({ onLongPress(Triple(item.displayTitle, null, "${item.mediaType}-${item.id}")) }) else null,
+                        // Long-press OK on a Continue watching card offers to remove it.
+                        onLongClick = if (row.title == CONTINUE) ({ onLongPress(item.displayTitle to "${item.mediaType}-${item.id}") }) else null,
                     )
                 }
             }

@@ -1,7 +1,7 @@
-package com.grant.freestreaminghub.ui.classics
+package com.grant.freestreaminghub.ui.player
 
 /**
- * What the classics player screen needs from a video player. The TV app builds one on ExoPlayer
+ * What the player screen needs from a video player. The TV app builds one on ExoPlayer
  * and the Windows app on VLC (each app's VideoPlayers.kt has rememberVideoPlayer and
  * VideoSurface), so PlayerScreen's controls, captions and Up next are shared.
  * Every call happens on the UI thread.

@@ -3,9 +3,6 @@ package com.grant.freestreaminghub.ui.home
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.grant.freestreaminghub.HubApp
-import com.grant.freestreaminghub.data.ClassicCollection
-import com.grant.freestreaminghub.data.ClassicItem
-import com.grant.freestreaminghub.data.Classics
 import com.grant.freestreaminghub.data.Discover
 import com.grant.freestreaminghub.data.DiscoverFilters
 import com.grant.freestreaminghub.data.Access
@@ -34,19 +31,18 @@ import kotlinx.coroutines.launch
 import com.grant.freestreaminghub.data.SavedTitle
 
 /**
- * One horizontal row on the home screen: TMDB posters, or (for classics) Internet Archive films.
- * [badge] is drawn on every poster; [progress] (classic id -> 0..1) draws resume bars.
+ * One horizontal row of TMDB posters on the home screen.
+ * [badge] is drawn on every poster; [progress] ("movie-1234" -> 0..1) draws resume bars.
  */
 data class HomeRow(
     val title: String,
     val items: List<TmdbItem> = emptyList(),
     val badge: String? = null,
-    val classics: List<ClassicItem> = emptyList(),
     val progress: Map<String, Float> = emptyMap(),
     /** Per-poster badges ("type-id" -> text), e.g. "97% MATCH". Wins over [badge]. */
     val badges: Map<String, String> = emptyMap(),
 ) {
-    val isEmpty: Boolean get() = items.isEmpty() && classics.isEmpty()
+    val isEmpty: Boolean get() = items.isEmpty()
 }
 
 /** Everything the home screen can be showing. */
@@ -83,19 +79,26 @@ class HomeViewModel : ViewModel() {
             }
 
     /**
-     * Everything started and not finished, newest first: classics from the in-app player (with
+     * Everything started and not finished, newest first: titles played here in the app (with
      * exact progress) and shows/movies opened in a streaming app (with the episode as a badge).
      */
     private val continueRow: Flow<HomeRow?> = combine(HubApp.library.progress, HubApp.library.started) { progress, started ->
-        val open = progress.filter { it.isResumable }.take(20)
+        // In-app progress is saved under "movie-1234"; older entries under other ids are skipped.
+        val open = progress.filter { it.isResumable }.mapNotNull { p -> p.savedTitle()?.let { it to p } }.take(20)
         if (open.isEmpty() && started.isEmpty()) return@combine null
+        val titles = (open.map { it.first } + started.map { it.title }).sortedByDescending { it.at }.distinctBy { it.key }
         HomeRow(
             title = "Continue watching",
-            classics = open.map { ClassicItem(it.id, it.title, it.year) },
-            progress = open.associate { it.id to it.fraction },
-            items = full(started.map { it.title }),
+            items = full(titles),
+            progress = open.associate { (t, p) -> t.key to p.fraction },
             badges = started.associate { "${it.title.mediaType}-${it.title.id}" to (it.episodeLabel ?: "Continue") },
         )
+    }
+
+    private fun com.grant.freestreaminghub.data.WatchProgress.savedTitle(): SavedTitle? {
+        val (type, num) = id.split("-", limit = 2).takeIf { it.size == 2 } ?: return null
+        if (type != "movie" && type != "tv") return null
+        return SavedTitle(type, num.toIntOrNull() ?: return null, title, null, updatedAt)
     }
 
     // Saved titles only keep a name and poster. Fill in the rest (backdrop, year, rating,
@@ -154,11 +157,11 @@ class HomeViewModel : ViewModel() {
 
     private val recentSurprises = mutableListOf<String>()
 
-    /** Takes a title off Continue watching: a classic ([classicId]) or a streaming title ("tv-1234"). */
-    fun removeFromContinue(classicId: String?, titleKey: String?) {
+    /** Takes a title ("tv-1234") off Continue watching: its in-app resume point and its streaming-app record. */
+    fun removeFromContinue(titleKey: String) {
         HubApp.appScope.launch {
-            classicId?.let { HubApp.library.removeProgress(it) }
-            titleKey?.let { HubApp.library.removeStarted(it) }
+            HubApp.library.removeProgress(titleKey)
+            HubApp.library.removeStarted(titleKey)
         }
     }
 
@@ -203,14 +206,6 @@ class HomeViewModel : ViewModel() {
                 }.getOrNull()
             }
         }
-        val classics = async {
-            runCatching {
-                // Mix two collections so the row isn't all one genre.
-                val noir = async { Classics.collection(ClassicCollection.Noir, rows = 12) }
-                val comedy = async { Classics.collection(ClassicCollection.Comedy, rows = 12) }
-                HomeRow("Classics: play right here, free", classics = noir.await().zip(comedy.await()).flatMap { listOf(it.first, it.second) })
-            }.getOrNull()
-        }
         val free = async {
             runCatching { HomeRow("Free to watch", Discover.page(DiscoverFilters(freeOnly = true)).items, badge = "Free") }
                 .getOrNull()
@@ -225,7 +220,6 @@ class HomeViewModel : ViewModel() {
             newest.await()?.takeIf { !it.isEmpty }?.let(::add)
             serviceRows.awaitAll().filterNotNull().filter { !it.isEmpty }.forEach(::add)
             free.await()?.takeIf { !it.isEmpty }?.let(::add)
-            classics.await()?.takeIf { !it.isEmpty }?.let(::add)
             add(HomeRow(if (mine) "Movies on your services" else "Popular movies", movies.await()))
             add(HomeRow(if (mine) "Shows on your services" else "Popular TV", tv.await()))
         }.filter { !it.isEmpty }

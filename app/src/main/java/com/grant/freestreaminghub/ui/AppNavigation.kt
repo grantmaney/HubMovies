@@ -5,9 +5,7 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
-import com.grant.freestreaminghub.ui.classics.ClassicDetailScreen
-import com.grant.freestreaminghub.ui.classics.ClassicsScreen
-import com.grant.freestreaminghub.ui.classics.PlayerScreen
+import com.grant.freestreaminghub.ui.player.PlayerScreen
 import com.grant.freestreaminghub.data.TmdbItem
 import com.grant.freestreaminghub.ui.browse.BrowseScreen
 import com.grant.freestreaminghub.ui.detail.DetailScreen
@@ -36,15 +34,12 @@ object BrowseRoute
 @Serializable
 object SettingsRoute
 
+/**
+ * The in-app player: [url] is the video link, [key] ("movie-1234") names it for resume points,
+ * [subtitle] is the small line over the title ("2004 · Movie").
+ */
 @Serializable
-object ClassicsRoute
-
-@Serializable
-/** [queue]: ids of the films to auto-play after this one, joined with "|". */
-data class ClassicRoute(val id: String, val queue: String = "")
-
-@Serializable
-data class PlayerRoute(val id: String, val startMs: Long, val queue: String)
+data class PlayerRoute(val key: String, val title: String, val url: String, val subtitle: String = "", val description: String = "", val startMs: Long = 0)
 
 @Serializable
 data class DetailRoute(val mediaType: String, val id: Int)
@@ -73,18 +68,7 @@ fun AppNavigation() {
                 onSearchClick = { navController.navigate(SearchRoute) },
                 onBrowseClick = { navController.navigate(BrowseRoute) },
                 onSettingsClick = { navController.navigate(SettingsRoute) },
-                onClassicsClick = { navController.navigate(ClassicsRoute) },
-                onClassicClick = { item, queue -> navController.navigate(ClassicRoute(item.id, queue)) },
             )
-        }
-        composable<ClassicsRoute> {
-            ClassicsScreen(onItemClick = { item, queue -> navController.navigate(ClassicRoute(item.id, queue)) })
-        }
-        composable<ClassicRoute> { entry ->
-            val r = entry.toRoute<ClassicRoute>()
-            ClassicDetailScreen(onPlay = { detail, startMs ->
-                navController.navigate(PlayerRoute(detail.item.id, startMs, r.queue))
-            })
         }
         composable<PlayerRoute> {
             PlayerScreen(onExit = { navController.popBackStack() })

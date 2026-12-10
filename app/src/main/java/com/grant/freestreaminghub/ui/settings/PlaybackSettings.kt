@@ -56,8 +56,7 @@ fun PlaybackSettings(prefs: PlaybackPrefs, onChange: ((PlaybackPrefs) -> Playbac
         GroupLabel("General")
         SettingRow("Display size", "How big text and posters are on the TV", value = prefs.displaySize.label) { onChange { it.copy(displaySize = it.displaySize.next()) } }
         SettingRow("UI sounds", "Soft clicks as you move and select", on = prefs.uiSounds) { onChange { it.copy(uiSounds = !it.uiSounds) } }
-        SettingRow("Auto-play next classic", "Counts down 5 seconds after a film ends", on = prefs.autoplayNext) { onChange { it.copy(autoplayNext = !it.autoplayNext) } }
-        GroupLabel("Captions (classics)")
+        GroupLabel("Captions")
         CaptionPreview(prefs)
         SettingRow("Captions", on = prefs.captionsOn) { onChange { it.copy(captionsOn = !it.captionsOn) } }
         SettingRow("Size", value = prefs.captionSize.label) { onChange { it.copy(captionSize = it.captionSize.next()) } }

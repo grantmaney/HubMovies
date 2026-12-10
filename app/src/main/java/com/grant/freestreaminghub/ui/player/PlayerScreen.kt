@@ -1,4 +1,4 @@
-package com.grant.freestreaminghub.ui.classics
+package com.grant.freestreaminghub.ui.player
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
@@ -76,9 +76,6 @@ import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
 import com.grant.freestreaminghub.HubApp
 import com.grant.freestreaminghub.data.CaptionBackground
-import com.grant.freestreaminghub.data.Captions
-import com.grant.freestreaminghub.data.ClassicDetail
-import com.grant.freestreaminghub.data.Classics
 import com.grant.freestreaminghub.data.PlaybackPrefs
 import com.grant.freestreaminghub.ui.PlayerRoute
 import com.grant.freestreaminghub.ui.components.PrimaryButton
@@ -111,64 +108,22 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextAlign
 import com.grant.freestreaminghub.ui.theme.Manrope
 import androidx.compose.ui.graphics.lerp
-import kotlinx.coroutines.flow.first
 
-/** What's loaded in the player: the film, its local caption file (.srt), and what's queued after it. */
-data class NowPlaying(val detail: ClassicDetail, val captions: java.io.File?, val startMs: Long, val queue: List<String>)
+/**
+ * What's loaded in the player: a video link with its title. [key] names it for resume points
+ * ("movie-1234"); [captions] is an optional local .srt file.
+ */
+data class NowPlaying(val key: String, val title: String, val subtitle: String?, val description: String, val url: String, val captions: java.io.File?, val startMs: Long)
 
 class PlayerViewModel(savedStateHandle: SavedStateHandle) : ViewModel() {
     private val route = savedStateHandle.toRoute<PlayerRoute>()
 
-    private val _now = MutableStateFlow<NowPlaying?>(null)
-    val now: StateFlow<NowPlaying?> = _now.asStateFlow()
-
-    /** Title of the film queued after this one (for the Up next card), once looked up. */
-    private val _nextTitle = MutableStateFlow<String?>(null)
-    val nextTitle: StateFlow<String?> = _nextTitle.asStateFlow()
-
-    private val _error = MutableStateFlow<String?>(null)
-    val error: StateFlow<String?> = _error.asStateFlow()
+    val now: StateFlow<NowPlaying> = MutableStateFlow(
+        NowPlaying(route.key, route.title, route.subtitle.ifBlank { null }, route.description, route.url, captions = null, startMs = route.startMs),
+    ).asStateFlow()
 
     val prefs: StateFlow<PlaybackPrefs> = HubApp.settings.playback
         .stateIn(viewModelScope, SharingStarted.Eagerly, PlaybackPrefs())
-
-    init {
-        load(route.id, route.startMs, route.queue.split("|").filter { it.isNotBlank() })
-    }
-
-    private fun load(id: String, startMs: Long, queue: List<String>) {
-        viewModelScope.launch {
-            try {
-                val d = Classics.detail(id)
-                if (d.videoUrl == null) {
-                    // Skip films without a playable file instead of stopping the queue.
-                    if (queue.isNotEmpty()) load(queue.first(), 0, queue.drop(1)) else _error.value = "This film has no playable video."
-                    return@launch
-                }
-                val cc = d.captionsUrl?.let { Captions.localFile(id, it) }
-                _now.value = NowPlaying(d, cc, startMs, queue)
-                _nextTitle.value = null
-                queue.firstOrNull()?.let { next ->
-                    launch { _nextTitle.value = runCatching { Classics.detail(next).item.title }.getOrNull() }
-                }
-            } catch (e: Exception) {
-                if (e is kotlinx.coroutines.CancellationException) throw e
-                _error.value = "${e::class.simpleName}: ${e.message}"
-            }
-        }
-    }
-
-    /** Moves to the next film in the queue (used by Up next and the Next button). */
-    fun playNext() {
-        val q = _now.value?.queue ?: return
-        if (q.isEmpty()) return
-        _now.value = null
-        viewModelScope.launch {
-            // A film you've already started picks up where you left off.
-            val saved = HubApp.library.progress.first().firstOrNull { it.id == q.first() && it.isResumable }
-            load(q.first(), saved?.positionMs ?: 0, q.drop(1))
-        }
-    }
 
     fun setCaptions(on: Boolean) {
         viewModelScope.launch { HubApp.settings.updatePlayback { it.copy(captionsOn = on) } }
@@ -178,26 +133,10 @@ class PlayerViewModel(savedStateHandle: SavedStateHandle) : ViewModel() {
 @Composable
 fun PlayerScreen(onExit: () -> Unit, viewModel: PlayerViewModel = viewModel { PlayerViewModel(createSavedStateHandle()) }) {
     val now by viewModel.now.collectAsStateWithLifecycle()
-    val error by viewModel.error.collectAsStateWithLifecycle()
     val prefs by viewModel.prefs.collectAsStateWithLifecycle()
-    val nextTitle by viewModel.nextTitle.collectAsStateWithLifecycle()
 
     Box(Modifier.fillMaxSize().background(Color.Black)) {
-        val n = now
-        val err = error
-        when {
-            err != null -> Column(Modifier.align(Alignment.Center), horizontalAlignment = Alignment.CenterHorizontally) {
-                Text("Couldn't play this film.", style = MaterialTheme.typography.headlineSmall)
-                Text(err, style = MaterialTheme.typography.bodySmall, color = Hub.TextFaint)
-                Spacer(Modifier.height(16.dp))
-                PrimaryButton("Back", onExit)
-            }
-            n == null -> Spinner(Modifier.align(Alignment.Center))
-            // Keyed on the film so a fresh ExoPlayer is built for each one in the queue.
-            else -> key(n.detail.item.id) {
-                Player(n, prefs, nextTitle, onNext = viewModel::playNext, onToggleCaptions = { viewModel.setCaptions(!prefs.captionsOn) }, onExit = onExit)
-            }
-        }
+        Player(now, prefs, onToggleCaptions = { viewModel.setCaptions(!prefs.captionsOn) }, onExit = onExit)
     }
 }
 
@@ -208,13 +147,10 @@ private val ClockFmt = DateTimeFormatter.ofPattern("h:mm a")
 private fun Player(
     now: NowPlaying,
     prefs: PlaybackPrefs,
-    nextTitle: String?,
-    onNext: () -> Unit,
     onToggleCaptions: () -> Unit,
     onExit: () -> Unit,
 ) {
     val lifecycleOwner = LocalLifecycleOwner.current
-    val item = now.detail.item
     // ExoPlayer on the TV, VLC on the PC (VideoPlayers.kt in each app).
     val player = rememberVideoPlayer(now)
 
@@ -247,7 +183,7 @@ private fun Player(
         // Read the player on the main thread (ExoPlayer requires it); only the numbers go to the background save.
         val pos = player.currentPosition
         val dur = player.duration
-        if (pos > 0) HubApp.appScope.launch { HubApp.library.saveProgress(item.id, item.title, pos, dur, item.year) }
+        if (pos > 0) HubApp.appScope.launch { HubApp.library.saveProgress(now.key, now.title, pos, dur) }
     }
 
     fun poke() {
@@ -334,10 +270,7 @@ private fun Player(
         }
     }
 
-    val hasNext = now.queue.isNotEmpty()
-    // Up next appears during the end credits (last 30 s) and after the film ends.
-    val upNextVisible = hasNext && (ended || (duration > 0 && duration - position < 30_000))
-    LaunchedEffect(ended) { if (ended && !hasNext) controlsVisible = true }
+    LaunchedEffect(ended) { if (ended) controlsVisible = true }
 
     LaunchedEffect(controlsVisible, panelOpen) {
         when {
@@ -371,7 +304,6 @@ private fun Player(
                     e.key == Key.MediaPlayPause -> { playPause(); poke(); true }
                     e.key == Key.MediaFastForward -> { scrub(1); poke(); true }
                     e.key == Key.MediaRewind -> { scrub(-1); poke(); true }
-                    wasHidden && ok && upNextVisible -> { onNext(); true }
                     wasHidden && ok -> { playPause(); poke(); true }
                     wasHidden && (e.key == Key.DirectionLeft || e.key == Key.DirectionRight) -> {
                         val dir = if (e.key == Key.DirectionLeft) -1 else 1
@@ -421,9 +353,9 @@ private fun Player(
                         .padding(start = 64.dp, end = 64.dp, top = 160.dp, bottom = 30.dp),
                 ) {
                     // (Shadowed text below stays readable over bright film frames.)
-                    Text(listOfNotNull("Classic", item.year).joinToString("  ·  "), style = MaterialTheme.typography.labelSmall, color = Color.White.copy(alpha = 0.6f))
+                    now.subtitle?.let { Text(it, style = MaterialTheme.typography.labelSmall, color = Color.White.copy(alpha = 0.6f)) }
                     Text(
-                        item.title,
+                        now.title,
                         style = MaterialTheme.typography.headlineLarge,
                         color = Color.White,
                         maxLines = 1,
@@ -448,7 +380,7 @@ private fun Player(
                         exit = shrinkVertically(tween(200)) + fadeOut(tween(200)),
                     ) {
                         InfoPanel(
-                            description = now.detail.description,
+                            description = now.description,
                             hasCaptions = now.captions != null,
                             captionsOn = prefs.captionsOn,
                             speed = speed,
@@ -475,15 +407,6 @@ private fun Player(
         val captionLift by animateDpAsState(if (controlsVisible) 210.dp else 44.dp, tween(260), label = "captionLift")
         if (prefs.captionsOn && !panelOpen && cues.isNotEmpty()) {
             Captions(cues, prefs, Modifier.align(Alignment.BottomCenter).padding(bottom = captionLift))
-        }
-
-        AnimatedVisibility(
-            visible = upNextVisible,
-            enter = fadeIn(),
-            exit = fadeOut(),
-            modifier = Modifier.align(Alignment.BottomEnd).padding(end = 64.dp, bottom = if (controlsVisible) 260.dp else 48.dp),
-        ) {
-            UpNext(nextTitle, ended, prefs.autoplayNext, onNext)
         }
     }
 }
@@ -741,52 +664,6 @@ private fun Captions(lines: List<String>, prefs: PlaybackPrefs, modifier: Modifi
     }
 }
 
-/**
- * "Up next", shown only during the end credits (the last 30 s) and after the film ends.
- * A small dark card in the corner, text only. When the film ends with auto-play on, it counts
- * down 5 s and starts the next film; OK plays it right away.
- */
-@Composable
-private fun UpNext(nextTitle: String?, ended: Boolean, autoplay: Boolean, onNext: () -> Unit, modifier: Modifier = Modifier) {
-    var seconds by remember { mutableIntStateOf(5) }
-    LaunchedEffect(ended, autoplay) {
-        if (!ended || !autoplay) return@LaunchedEffect
-        while (seconds > 0) {
-            delay(1_000)
-            seconds--
-        }
-        onNext()
-    }
-    Column(
-        modifier
-            .width(340.dp)
-            .background(Color(0xE60B0C12), RoundedCornerShape(14.dp))
-            .padding(horizontal = 20.dp, vertical = 16.dp),
-    ) {
-        Text("UP NEXT", style = MaterialTheme.typography.labelSmall, color = Color.White.copy(alpha = 0.6f))
-        Text(
-            nextTitle ?: "Next classic",
-            style = MaterialTheme.typography.titleMedium,
-            color = Color.White,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.padding(top = 2.dp),
-        )
-        Text(
-            if (ended && autoplay) "Starts in $seconds · OK to play now" else "Press OK to play now",
-            style = MaterialTheme.typography.labelMedium,
-            color = Color.White.copy(alpha = 0.6f),
-            modifier = Modifier.padding(top = 6.dp),
-        )
-        if (ended && autoplay) {
-            val progress by animateFloatAsState(seconds / 5f, label = "count")
-            Box(Modifier.padding(top = 10.dp).fillMaxWidth().height(2.dp).background(Color.White.copy(alpha = 0.2f), CircleShape)) {
-                Box(Modifier.fillMaxWidth(progress).height(2.dp).background(Color.White, CircleShape))
-            }
-        }
-    }
-}
-
 /** A small drawn play/pause mark next to the time: two rounded bars, or a soft triangle. */
 @Composable
 private fun PlayStateIcon(playing: Boolean, modifier: Modifier = Modifier) {
@@ -807,4 +684,13 @@ private fun PlayStateIcon(playing: Boolean, modifier: Modifier = Modifier) {
             drawPath(path, c)
         }
     }
+}
+
+/** 1:05:09 or 4:07. */
+fun formatTime(ms: Long): String {
+    val total = ms / 1000
+    val h = total / 3600
+    val m = (total % 3600) / 60
+    val s = total % 60
+    return if (h > 0) "%d:%02d:%02d".format(h, m, s) else "%d:%02d".format(m, s)
 }

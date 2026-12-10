@@ -25,9 +25,8 @@ enum class CaptionBackground(val label: String, val argb: Long) {
  */
 enum class DisplaySize(val label: String, val scale: Float) { Compact("Compact", 0.78f), Standard("Standard", 0.86f), Large("Large", 1f) }
 
-/** Player settings. Defaults: auto-play on, captions off, medium white text with a see-through box. */
+/** Player settings. Defaults: captions off, medium white text with a see-through box. */
 data class PlaybackPrefs(
-    val autoplayNext: Boolean = true,
     val captionsOn: Boolean = false,
     val captionSize: CaptionSize = CaptionSize.Medium,
     val captionColor: CaptionColor = CaptionColor.White,
@@ -48,7 +47,6 @@ data class MyService(val id: Int, val name: String, val logoPath: String?)
 class SettingsRepository(private val store: DataStore<Preferences>) {
 
     private val servicesKey = stringSetPreferencesKey("my_services")
-    private val autoplayKey = booleanPreferencesKey("autoplay_next")
     private val captionsOnKey = booleanPreferencesKey("captions_on")
     private val captionSizeKey = stringPreferencesKey("caption_size")
     private val captionColorKey = stringPreferencesKey("caption_color")
@@ -70,7 +68,6 @@ class SettingsRepository(private val store: DataStore<Preferences>) {
         store.edit { p ->
             val cur = readPlayback(p)
             val n = change(cur)
-            p[autoplayKey] = n.autoplayNext
             p[captionsOnKey] = n.captionsOn
             p[captionSizeKey] = n.captionSize.name
             p[captionColorKey] = n.captionColor.name
@@ -88,7 +85,6 @@ class SettingsRepository(private val store: DataStore<Preferences>) {
     private fun readPlayback(p: Preferences): PlaybackPrefs {
         val d = PlaybackPrefs()
         return PlaybackPrefs(
-            autoplayNext = p[autoplayKey] ?: d.autoplayNext,
             captionsOn = p[captionsOnKey] ?: d.captionsOn,
             captionSize = CaptionSize.entries.firstOrNull { it.name == p[captionSizeKey] } ?: d.captionSize,
             captionColor = CaptionColor.entries.firstOrNull { it.name == p[captionColorKey] } ?: d.captionColor,

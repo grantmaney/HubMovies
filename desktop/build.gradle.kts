@@ -25,7 +25,7 @@ val platformFiles = listOf(
     "com/grant/freestreaminghub/ui/components/SoundFx.kt",
     "com/grant/freestreaminghub/ui/detail/AppLauncher.kt",
     "com/grant/freestreaminghub/ui/theme/Fonts.kt",
-    "com/grant/freestreaminghub/ui/classics/VideoPlayers.kt",
+    "com/grant/freestreaminghub/ui/player/VideoPlayers.kt",
 )
 
 val sharedSources by tasks.registering(Sync::class) {

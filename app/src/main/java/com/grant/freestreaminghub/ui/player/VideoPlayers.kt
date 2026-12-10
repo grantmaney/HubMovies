@@ -1,4 +1,4 @@
-package com.grant.freestreaminghub.ui.classics
+package com.grant.freestreaminghub.ui.player
 
 import android.net.Uri
 import androidx.annotation.OptIn
@@ -63,10 +63,10 @@ private class ExoVideoPlayer(val exo: ExoPlayer, now: NowPlaying) : VideoPlayer 
     }
 
     init {
-        val item = now.detail.item
+        val title = now.title
         val media = MediaItem.Builder()
-            .setUri(now.detail.videoUrl)
-            .setMediaMetadata(MediaMetadata.Builder().setTitle(item.title).build())
+            .setUri(now.url)
+            .setMediaMetadata(MediaMetadata.Builder().setTitle(title).build())
             .apply {
                 now.captions?.let {
                     setSubtitleConfigurations(
