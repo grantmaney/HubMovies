@@ -3,8 +3,13 @@ package com.grant.freestreaminghub.data
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 
 /**
@@ -51,28 +56,97 @@ data class SavedTitle(val mediaType: String, val id: Int, val title: String, val
     fun toItem() = TmdbItem(id = id, mediaType = mediaType, title = title, posterPath = posterPath)
 }
 
+/** Someone who watches on this TV: their own Continue watching, My List, picks and searches. */
+data class Profile(val id: String, val name: String, val color: Int) {
+    val initial: String get() = name.trim().take(1).uppercase().ifEmpty { "?" }
+}
+
 /**
- * Personal data kept only on this TV: the watchlist and where you are in what you've watched
- * (which drives Continue watching and "Top picks for you"). Each record is one tab-separated
- * string in a string set.
+ * Personal data kept only on this TV, per profile: My List (the watchlist), where you are in
+ * what you've watched (which drives Continue watching and "Top picks for you"), and recent
+ * searches. Each record is one tab-separated string in a string set.
+ *
+ * Profiles: the first one ("main", from before profiles existed) keeps the original keys
+ * ("progress", "watchlist"); others add ".<id>" to them. Playback settings stay TV-wide.
  */
 class LibraryRepository(private val store: DataStore<Preferences>) {
-    private val progressKey = stringSetPreferencesKey("progress")
-    private val watchlistKey = stringSetPreferencesKey("watchlist")
     private val historyKey = stringSetPreferencesKey("history")
     private val startedKey = stringSetPreferencesKey("started")
+    private val profilesKey = stringPreferencesKey("profiles")
+    private val activeKey = stringPreferencesKey("active_profile")
+
+    private fun scoped(name: String, profile: String) = if (profile == MAIN) name else "$name.$profile"
+    private fun progressKey(profile: String = activeId.value) = stringSetPreferencesKey(scoped("progress", profile))
+    private fun watchlistKey(profile: String = activeId.value) = stringSetPreferencesKey(scoped("watchlist", profile))
+    private fun recentKey(profile: String = activeId.value) = stringPreferencesKey(scoped("recent_searches", profile))
+
+    // ---- Profiles ----
+
+    /** Everyone on this TV, in the order they were added. Never empty. */
+    val profiles: Flow<List<Profile>> = store.data.map { p -> decodeProfiles(p[profilesKey]) }
+
+    private val activeId = MutableStateFlow(MAIN)
+
+    /** Who's watching now (the last one picked on this TV). */
+    val active: StateFlow<String> get() = activeId
+
+    /** Reads who watched last; call once at start-up, before the first screen reads data. */
+    suspend fun loadActive() {
+        val p = store.data.first()
+        val list = decodeProfiles(p[profilesKey])
+        activeId.value = p[activeKey]?.takeIf { id -> list.any { it.id == id } } ?: list.first().id
+    }
+
+    suspend fun setActive(id: String) {
+        activeId.value = id
+        store.edit { it[activeKey] = id }
+    }
+
+    /** Adds [profile] (new id) or renames/recolors the one with its id; returns its id. */
+    suspend fun saveProfile(name: String, color: Int, id: String? = null): String {
+        val newId = id ?: "p${System.currentTimeMillis().toString(36)}"
+        store.edit { p ->
+            val list = decodeProfiles(p[profilesKey])
+            val clean = clean(name).trim().take(MAX_NAME).ifEmpty { "Me" }
+            val updated = if (list.any { it.id == newId }) list.map { if (it.id == newId) it.copy(name = clean, color = color) else it }
+            else list + Profile(newId, clean, color)
+            p[profilesKey] = updated.joinToString("\n") { "${it.id}\t${it.name}\t${it.color}" }
+        }
+        return newId
+    }
+
+    /** Removes a profile and everything it saved (not the last one). */
+    suspend fun deleteProfile(id: String) {
+        store.edit { p ->
+            val list = decodeProfiles(p[profilesKey])
+            if (list.size <= 1 || list.none { it.id == id }) return@edit
+            val rest = list.filter { it.id != id }
+            p[profilesKey] = rest.joinToString("\n") { "${it.id}\t${it.name}\t${it.color}" }
+            p.remove(progressKey(id))
+            p.remove(watchlistKey(id))
+            p.remove(recentKey(id))
+            if (p[activeKey] == id) p[activeKey] = rest.first().id
+        }
+        if (activeId.value == id) activeId.value = decodeProfiles(store.data.first()[profilesKey]).first().id
+    }
+
+    private fun decodeProfiles(raw: String?): List<Profile> =
+        raw?.split("\n")?.mapNotNull { line ->
+            val f = line.split("\t")
+            if (f.size < 3 || f[0].isBlank()) null else Profile(f[0], f[1], f[2].toIntOrNull() ?: 0)
+        }?.takeIf { it.isNotEmpty() } ?: listOf(Profile(MAIN, "Me", 0))
 
     // ---- Resume points ----
 
     /** Newest first. Records from older versions (classics, other ids) are skipped. */
-    val progress: Flow<List<WatchProgress>> = store.data.map { p ->
-        p[progressKey].orEmpty().mapNotNull(::decodeProgress)
+    val progress: Flow<List<WatchProgress>> = combine(store.data, activeId) { p, id ->
+        p[progressKey(id)].orEmpty().mapNotNull(::decodeProgress)
             .filter { (it.mediaType == "movie" || it.mediaType == "tv") && it.tmdbId != null }
             .sortedByDescending { it.updatedAt }
     }
 
     /** Saves where playback is; keeps the 60 most recent titles. */
-    suspend fun saveProgress(p: WatchProgress) = edit(progressKey) { set ->
+    suspend fun saveProgress(p: WatchProgress) = edit(progressKey()) { set ->
         val rest = set.filterNot { it.startsWith("${p.id}\t") }
         val line = listOf(p.id, p.positionMs, p.durationMs, clean(p.title), p.updatedAt, "", p.season ?: "", p.episode ?: "").joinToString("\t")
         (rest + line).mapNotNull { raw -> decodeProgress(raw)?.let { it to raw } }
@@ -80,17 +154,39 @@ class LibraryRepository(private val store: DataStore<Preferences>) {
     }
 
     /** Removes a title's resume point (e.g. "Remove from Continue watching"). */
-    suspend fun removeProgress(id: String) = edit(progressKey) { set -> set.filterNot { it.startsWith("$id\t") }.toSet() }
+    suspend fun removeProgress(id: String) = edit(progressKey()) { set -> set.filterNot { it.startsWith("$id\t") }.toSet() }
 
     // ---- Watchlist ----
 
-    val watchlist: Flow<List<SavedTitle>> = store.data.map { p ->
-        p[watchlistKey].orEmpty().mapNotNull(::decodeTitle).sortedByDescending { it.at }
+    val watchlist: Flow<List<SavedTitle>> = combine(store.data, activeId) { p, id ->
+        p[watchlistKey(id)].orEmpty().mapNotNull(::decodeTitle).sortedByDescending { it.at }
     }
 
-    suspend fun setOnWatchlist(item: SavedTitle, on: Boolean) = edit(watchlistKey) { set ->
+    suspend fun setOnWatchlist(item: SavedTitle, on: Boolean) = edit(watchlistKey()) { set ->
         val rest = set.filterNot { decodeTitle(it)?.key == item.key }.toSet()
         if (on) rest + encodeTitle(item) else rest
+    }
+
+    // ---- Recent searches ----
+
+    /** Searches that led to a title, newest first (up to 6). */
+    val recentSearches: Flow<List<String>> = combine(store.data, activeId) { p, id ->
+        p[recentKey(id)]?.split("\n")?.filter { it.isNotBlank() }.orEmpty()
+    }
+
+    suspend fun addRecentSearch(query: String) {
+        val q = query.trim().lowercase()
+        if (q.isEmpty()) return
+        val key = recentKey()
+        store.edit { p ->
+            val old = p[key]?.split("\n")?.filter { it.isNotBlank() }.orEmpty()
+            p[key] = (listOf(q) + old.filter { it != q }).take(6).joinToString("\n")
+        }
+    }
+
+    suspend fun clearRecentSearches() {
+        val key = recentKey()
+        store.edit { it.remove(key) }
     }
 
     /**
@@ -109,6 +205,12 @@ class LibraryRepository(private val store: DataStore<Preferences>) {
     }
 
     private fun clean(s: String) = s.replace("\t", " ").replace("\n", " ")
+
+    companion object {
+        /** The first profile (holds the data from before profiles). */
+        const val MAIN = "main"
+        const val MAX_NAME = 14
+    }
 
     private fun encodeTitle(t: SavedTitle) =
         listOf(t.mediaType, t.id, clean(t.title), t.posterPath.orEmpty(), t.at).joinToString("\t")

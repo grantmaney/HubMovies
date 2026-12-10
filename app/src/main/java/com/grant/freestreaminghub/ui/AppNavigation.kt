@@ -6,6 +6,13 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.runtime.Composable
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.getValue
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
@@ -68,10 +75,45 @@ data class DetailRoute(val mediaType: String, val id: Int)
 
 @Composable
 fun AppNavigation() {
+    val profiles by HubApp.library.profiles.collectAsStateWithLifecycle(null)
+    val active by HubApp.library.active.collectAsStateWithLifecycle()
+    // "Who's watching?": at start when 2+ people use this TV (one profile goes straight in),
+    // and from the rail's profile picture. fromRail: Back returns to the app instead of leaving.
+    var picking by rememberSaveable { mutableStateOf<Boolean?>(null) }
+    var fromRail by rememberSaveable { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+    val list = profiles
+    androidx.compose.foundation.layout.Box {
+        when {
+            list == null -> com.grant.freestreaminghub.ui.components.HubBackground {}
+            (picking ?: (list.size > 1).also { picking = it }) -> com.grant.freestreaminghub.ui.profiles.ProfileGate(
+                profiles = list,
+                activeId = active,
+                onPick = { id ->
+                    scope.launch {
+                        HubApp.library.setActive(id)
+                        com.grant.freestreaminghub.data.MatchScores.byKey.clear()
+                        picking = false
+                    }
+                },
+                onBack = if (fromRail) ({ picking = false }) else null,
+            )
+            // Keyed on the profile: switching rebuilds every page (fresh Continue watching, picks).
+            else -> key(active) {
+                ProfileNav(onSwitchProfile = { fromRail = true; picking = true })
+            }
+        }
+        // A newer version on offer (TVs that got the app with Downloader): its steps over any page.
+        com.grant.freestreaminghub.ui.components.UpdateHost()
+    }
+}
+
+/** Every page for the profile that's watching. */
+@Composable
+private fun ProfileNav(onSwitchProfile: () -> Unit) {
     // Remembers the back stack. The remote's Back button pops it automatically.
     val navController = rememberNavController()
 
-    androidx.compose.foundation.layout.Box {
     NavHost(
         navController = navController,
         startDestination = HomeRoute,
@@ -86,7 +128,9 @@ fun AppNavigation() {
         // The side rail: each main page sits right above Home in the back stack, so Back from
         // any of them returns Home, and switching pages doesn't pile up history.
         val go: (Dest) -> Unit = { d ->
-            if (d == Dest.Home) {
+            if (d == Dest.Profile) {
+                onSwitchProfile()
+            } else if (d == Dest.Home) {
                 navController.popBackStack(HomeRoute, inclusive = false)
             } else {
                 val route: Any = when (d) {
@@ -95,7 +139,7 @@ fun AppNavigation() {
                     Dest.Shows -> CatalogRoute(Kind.Shows.name)
                     Dest.MyList -> MyListRoute
                     Dest.Settings -> SettingsRoute
-                    Dest.Home -> HomeRoute
+                    Dest.Home, Dest.Profile -> HomeRoute
                 }
                 navController.navigate(route) {
                     popUpTo(HomeRoute) { saveState = true }
@@ -146,8 +190,5 @@ fun AppNavigation() {
         composable<DetailRoute> {
             DetailScreen(onItemClick = openDetail, onPlay = { navController.navigate(it) })
         }
-    }
-    // A newer version on offer (TVs that got the app with Downloader): its steps over any page.
-    com.grant.freestreaminghub.ui.components.UpdateHost()
     }
 }

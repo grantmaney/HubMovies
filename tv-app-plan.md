@@ -104,6 +104,7 @@ Done 2026-12-10 (all steps). Steps: 10.1 type/colors/icons/cards/rail · 10.2 sh
 - **Current phase:** Phase 10 redesign ("Marquee") done 2026-12-10 and installed on the TV (release build). In-app playback for everything (2026-12-09) unchanged.
 - **Next step:** Grant tries the new design on the TV (check list below) and says what to change. Still open from before: sound sync / fast-forward / auto-matched subtitles checks, smoothness on the real TV, the Windows app in a real window.
 - **Done (latest first):**
+  - Profiles (2026-12-10, **1.2 / versionCode 3**, on the TV + published for Downloader): up to 6 people per TV, each with their own Continue watching, My List, Top picks and recent searches (LibraryRepository: profile "main" keeps the old keys, others add ".<id>"; recent searches moved there from settings). Playback settings stay TV-wide. "Who's watching?" (ui/profiles) at start when 2+ profiles, and from the profile picture at the top of the side rail (Back returns); Add profile / Manage profiles (name with the on-screen keyboard, now shared as components/OnScreenKeyboard.kt; 6 colors; Remove with confirm). Switching rebuilds every page for that profile. Tour step "Profiles". Checked in the Windows app (add, switch, separate Continue watching, start-up picker, remove) and on the emulator (upgrade keeps data under "Me", Back)
   - Downloader install + in-app updates (2026-12-10, **1.1 / versionCode 2**, for Grant's parents' TV at Christmas), as in Sports LIVE:
     - Permanent signing key C:\Dev\keys\hubmovies-release.jks (+ .pass, random, never printed): a copy of this PC's debug key, so the home TV updated in place (data kept). **Back up C:\Dev\keys**
     - App file in a secret gist (id in scripts/release_gist.txt, git-ignored): https://gist.githubusercontent.com/grantmaney/64e112bcf2309c668bce2394975f99b8/raw/HubMovies.apk (link never changes; the Downloader code points at it). 1.1 published and checked (signer + version)
@@ -177,6 +178,7 @@ Done 2026-12-10 (all steps). Steps: 10.1 type/colors/icons/cards/rail · 10.2 sh
   - Redesign (ee5c64d, 948cffe): Manrope font, Hub palette, immersive Home with hero
   - Phases 3–7: where to watch, My Services, Browse filters, exact Play links (needs key), Classics player, watchlist and recommendations
 - **TV check list (Grant, when the TV is free):**
+  - Profiles: rename "Me" (menu › your picture › Manage profiles), add one for someone else, check each has their own Continue watching and My List
   - Downloader code: make one for the app file link above (like Sports LIVE's 6026915); at your parents', install Downloader, type the code, install
   - New design: does it feel easy to get around? Left from any row → menu; Back → menu → Home → exit
   - Search: type with the on-screen keyboard; try "Say it" (voice); recent searches show after you open a result

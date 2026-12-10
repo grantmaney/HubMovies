@@ -28,6 +28,8 @@ class HubApp : Application() {
         appContext = this
         settings = SettingsRepository(settingsStore)
         library = LibraryRepository(libraryStore)
+        // Who watched last, before any screen reads Continue watching or My List (a tiny read).
+        kotlinx.coroutines.runBlocking { library.loadActive() }
         SoundFx.init(this)
         appScope.launch { settings.playback.collect { SoundFx.enabled = it.uiSounds } }
         // Data older builds kept (opened titles, apps started) is no longer used.

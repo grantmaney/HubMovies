@@ -22,6 +22,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.compose.foundation.border
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -44,6 +46,8 @@ import com.grant.freestreaminghub.ui.theme.Hub
 
 /** The main pages, in the side rail's order. */
 enum class Dest(val label: String, val icon: HubIcon) {
+    /** Who's watching: the profile's picture; opens "Who's watching?" to switch. */
+    Profile("Switch profile", HubIcon.Home),
     Search("Search", HubIcon.Search),
     Home("Home", HubIcon.Home),
     Movies("Movies", HubIcon.Movies),
@@ -134,7 +138,7 @@ private fun SideRail(current: Dest, onNavigate: (Dest) -> Unit, currentItem: Foc
                         .onFocusChanged { if (it.isFocused && !open && d != current) runCatching { currentItem.requestFocus() } },
                     onClick = { if (d != current) onNavigate(d) },
                 )
-                if (d == Dest.Search) Spacer(Modifier.height(10.dp))
+                if (d == Dest.Profile || d == Dest.Search) Spacer(Modifier.height(10.dp))
             }
         }
     }
@@ -167,12 +171,23 @@ private fun RailItem(dest: Dest, selected: Boolean, open: Boolean, modifier: Mod
                 selected -> Hub.Violet
                 else -> Hub.TextDim
             }
-            Icon(dest.icon, tint, size = 26.dp)
+            if (dest == Dest.Profile) {
+                // The current profile's picture (ringed when focused) and, open, their name.
+                val profile = rememberActiveProfile()
+                if (profile != null) {
+                    com.grant.freestreaminghub.ui.profiles.Avatar(
+                        profile, 30.dp,
+                        Modifier.border(2.dp, if (focused) Hub.Ink else Color.Transparent, androidx.compose.foundation.shape.CircleShape),
+                    )
+                }
+            } else {
+                Icon(dest.icon, tint, size = 26.dp)
+            }
             AnimatedVisibility(open, enter = fadeIn(tween(160)), exit = fadeOut(tween(100))) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Spacer(Modifier.width(18.dp))
                     Text(
-                        dest.label,
+                        if (dest == Dest.Profile) rememberActiveProfile()?.name ?: dest.label else dest.label,
                         style = MaterialTheme.typography.titleMedium,
                         color = if (focused) Hub.Ink else if (selected) Hub.Text else Hub.TextDim,
                         modifier = Modifier.width(150.dp),
@@ -181,6 +196,14 @@ private fun RailItem(dest: Dest, selected: Boolean, open: Boolean, modifier: Mod
             }
         }
     }
+}
+
+/** Who's watching now (null until the profiles have loaded). */
+@Composable
+private fun rememberActiveProfile(): com.grant.freestreaminghub.data.Profile? {
+    val profiles by com.grant.freestreaminghub.HubApp.library.profiles.collectAsStateWithLifecycle(null)
+    val active by com.grant.freestreaminghub.HubApp.library.active.collectAsStateWithLifecycle()
+    return profiles?.firstOrNull { it.id == active }
 }
 
 /** A page title in the display face, e.g. "Movies". */

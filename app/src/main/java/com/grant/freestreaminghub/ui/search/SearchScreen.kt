@@ -17,7 +17,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
@@ -41,7 +40,6 @@ import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.key.utf16CodePoint
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -52,8 +50,6 @@ import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
 import com.grant.freestreaminghub.data.TmdbItem
 import com.grant.freestreaminghub.ui.components.Dest
-import com.grant.freestreaminghub.ui.components.HubIcon
-import com.grant.freestreaminghub.ui.components.Icon
 import com.grant.freestreaminghub.ui.components.PageStart
 import com.grant.freestreaminghub.ui.components.PosterCard
 import com.grant.freestreaminghub.ui.components.RailPage
@@ -66,7 +62,6 @@ import com.grant.freestreaminghub.ui.theme.Hub
 import com.grant.freestreaminghub.ui.theme.Manrope
 
 /** The keyboard's letters and digits, six to a row (A–Z, like Apple TV's: easiest with arrows). */
-private val Keys = ('a'..'z').toList() + ('1'..'9').toList() + '0'
 
 /**
  * Search, built for a remote: an A–Z keyboard on the left (or the mic, or recent searches), and
@@ -110,7 +105,7 @@ fun SearchScreen(
             Column(Modifier.padding(start = PageStart - RailWidth, top = 40.dp).width(296.dp)) {
                 QueryLine(query)
                 Spacer(Modifier.height(20.dp))
-                Keyboard(
+                com.grant.freestreaminghub.ui.components.OnScreenKeyboard(
                     onKey = viewModel::type,
                     onSpace = { viewModel.type(' ') },
                     onDelete = viewModel::backspace,
@@ -184,67 +179,6 @@ private fun QueryLine(query: String) {
             Box(Modifier.padding(start = 3.dp).width(3.dp).height(32.dp).graphicsLayer { alpha = blink }.background(Hub.Violet))
         }
         Box(Modifier.fillMaxWidth().height(1.dp).background(Hub.Line))
-    }
-}
-
-@Composable
-private fun Keyboard(
-    onKey: (Char) -> Unit,
-    onSpace: () -> Unit,
-    onDelete: () -> Unit,
-    onClear: () -> Unit,
-    onVoice: (() -> Unit)?,
-    focusMemory: com.grant.freestreaminghub.ui.components.FocusMemory,
-) {
-    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Keys.chunked(6).forEach { row ->
-            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                row.forEach { c ->
-                    Key(46.dp, onClick = { onKey(c) }, modifier = Modifier.rememberFocus("key-$c", focusMemory)) {
-                        Text(c.uppercase(), style = MaterialTheme.typography.titleMedium, color = it)
-                    }
-                }
-            }
-        }
-        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            Key(96.dp, onClick = onSpace, modifier = Modifier.rememberFocus("key-space", focusMemory)) { Icon(HubIcon.Space, it, size = 22.dp) }
-            Key(96.dp, onClick = onDelete, modifier = Modifier.rememberFocus("key-del", focusMemory)) { Icon(HubIcon.Backspace, it, size = 22.dp) }
-            Key(96.dp, onClick = onClear, modifier = Modifier.rememberFocus("key-clear", focusMemory)) {
-                Text("Clear", style = MaterialTheme.typography.titleSmall, color = it)
-            }
-        }
-        if (onVoice != null) {
-            Key(296.dp, onClick = onVoice, modifier = Modifier.rememberFocus("key-voice", focusMemory)) { color ->
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(HubIcon.Mic, color, size = 22.dp)
-                    Spacer(Modifier.width(10.dp))
-                    Text("Say it", style = MaterialTheme.typography.titleSmall, color = color)
-                }
-            }
-        }
-    }
-}
-
-/** One keyboard key: dim glass, white when focused. [content] gets the color to draw in. */
-@Composable
-private fun Key(width: Dp, onClick: () -> Unit, modifier: Modifier = Modifier, content: @Composable (Color) -> Unit) {
-    var focused by remember { mutableStateOf(false) }
-    Surface(
-        onClick = { SoundFx.tick(); onClick() },
-        modifier = modifier.size(width = width, height = 42.dp).onFocusChanged {
-            focused = it.isFocused
-            if (it.isFocused) SoundFx.move()
-        },
-        shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(9.dp)),
-        colors = ClickableSurfaceDefaults.colors(
-            containerColor = Hub.Text.copy(alpha = 0.06f),
-            focusedContainerColor = Hub.Text,
-            contentColor = Hub.Text,
-            focusedContentColor = Hub.Ink,
-        ),
-        scale = ClickableSurfaceDefaults.scale(focusedScale = 1.08f),
-    ) {
-        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { content(if (focused) Hub.Ink else Hub.TextDim) }
     }
 }
 

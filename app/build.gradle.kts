@@ -35,8 +35,8 @@ android {
         targetSdk = 37
         // Raise versionCode for every build that goes on a TV: in-app updates compare it, and
         // Google TV's home screen caches an app's name and banner per versionCode.
-        versionCode = 2
-        versionName = "1.1"
+        versionCode = 3
+        versionName = "1.2"
 
         // Generates BuildConfig.TMDB_READ_TOKEN at build time.
         // The generated file lives under app/build/, which is git-ignored.

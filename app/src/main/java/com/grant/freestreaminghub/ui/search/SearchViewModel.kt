@@ -63,16 +63,16 @@ class SearchViewModel : ViewModel() {
     fun clear() = onQueryChange("")
 
     /** Searches that led to a title, newest first. */
-    val recent: StateFlow<List<String>> = HubApp.settings.recentSearches.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+    val recent: StateFlow<List<String>> = HubApp.library.recentSearches.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
     /** Remembers the current search (called when one of its results is opened). */
     fun keepQuery() {
         val q = _query.value.trim()
-        if (q.length >= 2) viewModelScope.launch { HubApp.settings.addRecentSearch(q) }
+        if (q.length >= 2) viewModelScope.launch { HubApp.library.addRecentSearch(q) }
     }
 
     fun clearRecent() {
-        viewModelScope.launch { HubApp.settings.clearRecentSearches() }
+        viewModelScope.launch { HubApp.library.clearRecentSearches() }
     }
 
     /** Before you type: today's US Top 10 shows and movies, alternating. */

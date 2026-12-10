@@ -38,6 +38,8 @@ object HubApp {
     fun init() {
         settings = SettingsRepository(PreferenceDataStoreFactory.create { File(dataDir, "settings.preferences_pb") })
         library = LibraryRepository(PreferenceDataStoreFactory.create { File(dataDir, "library.preferences_pb") })
+        // Who watched last, before any screen reads Continue watching or My List (a tiny read).
+        kotlinx.coroutines.runBlocking { library.loadActive() }
         appScope.launch { library.clearOldData() }
         SoundFx.init()
         appScope.launch { settings.playback.collect { SoundFx.enabled = it.uiSounds } }

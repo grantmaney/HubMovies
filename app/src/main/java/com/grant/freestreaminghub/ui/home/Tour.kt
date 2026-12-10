@@ -48,6 +48,9 @@ internal val TourSteps = listOf(
     TourStep("Getting around", listOf(
         "Press Left from any row to open the menu: Search, Home, Movies, Shows, My List and Settings. Back from inside a page goes there too.",
     )),
+    TourStep("Profiles", listOf(
+        "Everyone can have their own Continue watching, My List and picks: pick your picture at the top of the menu, then Add profile.",
+    )),
     TourStep("Play", listOf(
         "Press Play on any title and it starts in a few seconds. Pick the picture quality in Settings.",
     )),
