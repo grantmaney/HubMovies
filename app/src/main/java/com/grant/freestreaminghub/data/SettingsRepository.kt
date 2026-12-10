@@ -5,7 +5,6 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
-import androidx.datastore.preferences.core.stringSetPreferencesKey
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 
@@ -19,41 +18,60 @@ enum class CaptionBackground(val label: String, val argb: Long) {
     None("None (outline)", 0x00000000), Translucent("See-through", 0x99000000), Solid("Solid black", 0xFF000000)
 }
 
+/** Which subtitles play: none, English, or English with sound descriptions ("[door creaks]"). */
+enum class CaptionMode(val label: String) { Off("Off"), English("English"), EnglishCC("English (CC)") }
+
+/**
+ * The picture quality to ask for. Best picks the highest the title has; the others drop to the
+ * next one down when a title doesn't have that one.
+ */
+enum class VideoQuality(val label: String, val height: Int) {
+    Best("Best available", 9999), Q2160("4K", 2160), Q1080("1080p HD", 1080), Q720("720p", 720), Q480("480p (saves data)", 480)
+}
+
 /**
  * How big everything on screen is. Compose lays a 1080p TV out as 960x540 "dp"; these shrink
  * the app's dp so more fits. Large is the original size.
  */
 enum class DisplaySize(val label: String, val scale: Float) { Compact("Compact", 0.78f), Standard("Standard", 0.86f), Large("Large", 1f) }
 
-/** Player settings. Defaults: captions off, medium white text with a see-through box. */
+/** Player settings. Defaults: 1080p, captions off, next episode plays by itself, intros not skipped automatically. */
 data class PlaybackPrefs(
-    val captionsOn: Boolean = false,
+    val quality: VideoQuality = VideoQuality.Q1080,
+    val captions: CaptionMode = CaptionMode.Off,
     val captionSize: CaptionSize = CaptionSize.Medium,
     val captionColor: CaptionColor = CaptionColor.White,
     val captionBackground: CaptionBackground = CaptionBackground.Translucent,
+    /** Shows: when an episode's credits start, count down 15 s and play the next one. */
+    val autoplayNext: Boolean = true,
+    /** Shows: jump past intros and recaps without pressing Skip. */
+    val autoSkipIntro: Boolean = false,
     /** Soft clicks when moving around and selecting. */
     val uiSounds: Boolean = true,
     /** Size of the whole interface (not a playback setting, but it lives on the same Settings page). */
     val displaySize: DisplaySize = DisplaySize.Standard,
-)
-
-/** One of the viewer's streaming services, as TMDB lists it. */
-data class MyService(val id: Int, val name: String, val logoPath: String?)
+) {
+    val captionsOn: Boolean get() = captions != CaptionMode.Off
+}
 
 /**
  * Small settings saved on the TV with Jetpack DataStore. Reads are Flows, so screens update
- * automatically when a setting changes (e.g. Home adds a row as soon as you pick a service).
+ * automatically when a setting changes.
  */
 class SettingsRepository(private val store: DataStore<Preferences>) {
 
-    private val servicesKey = stringSetPreferencesKey("my_services")
-    private val captionsOnKey = booleanPreferencesKey("captions_on")
+    private val qualityKey = stringPreferencesKey("video_quality")
+    private val captionsKey = stringPreferencesKey("captions")
     private val captionSizeKey = stringPreferencesKey("caption_size")
     private val captionColorKey = stringPreferencesKey("caption_color")
     private val captionBgKey = stringPreferencesKey("caption_background")
+    private val autoplayKey = booleanPreferencesKey("autoplay_next_episode")
+    private val autoSkipKey = booleanPreferencesKey("auto_skip_intro")
     private val uiSoundsKey = booleanPreferencesKey("ui_sounds")
     private val displaySizeKey = stringPreferencesKey("display_size")
     private val tourSeenKey = booleanPreferencesKey("tour_seen")
+    /** Where the stream site's player lives (learned from the site; saves a page load per Play). */
+    private val embedKey = stringPreferencesKey("stream_embed_origin")
 
     /** Whether the first-start tour has been shown (Settings > About shows it again). */
     val tourSeen: Flow<Boolean> = store.data.map { it[tourSeenKey] ?: false }
@@ -62,63 +80,41 @@ class SettingsRepository(private val store: DataStore<Preferences>) {
         store.edit { it[tourSeenKey] = seen }
     }
 
+    val embedOrigin: Flow<String?> = store.data.map { it[embedKey] }
+
+    suspend fun setEmbedOrigin(origin: String?) {
+        store.edit { if (origin == null) it.remove(embedKey) else it[embedKey] = origin }
+    }
+
     val playback: Flow<PlaybackPrefs> = store.data.map(::readPlayback)
 
     suspend fun updatePlayback(change: (PlaybackPrefs) -> PlaybackPrefs) {
         store.edit { p ->
-            val cur = readPlayback(p)
-            val n = change(cur)
-            p[captionsOnKey] = n.captionsOn
+            val n = change(readPlayback(p))
+            p[qualityKey] = n.quality.name
+            p[captionsKey] = n.captions.name
             p[captionSizeKey] = n.captionSize.name
             p[captionColorKey] = n.captionColor.name
             p[captionBgKey] = n.captionBackground.name
+            p[autoplayKey] = n.autoplayNext
+            p[autoSkipKey] = n.autoSkipIntro
             p[uiSoundsKey] = n.uiSounds
             p[displaySizeKey] = n.displaySize.name
         }
     }
 
-    /** The services the viewer subscribes to, as picked in Settings. */
-    val myServices: Flow<List<MyService>> = store.data.map { prefs ->
-        prefs[servicesKey].orEmpty().mapNotNull(::decode).sortedBy { it.name.lowercase() }
-    }
-
     private fun readPlayback(p: Preferences): PlaybackPrefs {
         val d = PlaybackPrefs()
         return PlaybackPrefs(
-            captionsOn = p[captionsOnKey] ?: d.captionsOn,
+            quality = VideoQuality.entries.firstOrNull { it.name == p[qualityKey] } ?: d.quality,
+            captions = CaptionMode.entries.firstOrNull { it.name == p[captionsKey] } ?: d.captions,
             captionSize = CaptionSize.entries.firstOrNull { it.name == p[captionSizeKey] } ?: d.captionSize,
             captionColor = CaptionColor.entries.firstOrNull { it.name == p[captionColorKey] } ?: d.captionColor,
             captionBackground = CaptionBackground.entries.firstOrNull { it.name == p[captionBgKey] } ?: d.captionBackground,
+            autoplayNext = p[autoplayKey] ?: d.autoplayNext,
+            autoSkipIntro = p[autoSkipKey] ?: d.autoSkipIntro,
             uiSounds = p[uiSoundsKey] ?: d.uiSounds,
             displaySize = DisplaySize.entries.firstOrNull { it.name == p[displaySizeKey] } ?: d.displaySize,
         )
-    }
-
-    suspend fun setService(service: MyService, selected: Boolean) {
-        store.edit { prefs ->
-            val current = prefs[servicesKey].orEmpty().filterNot { decode(it)?.id == service.id }.toSet()
-            prefs[servicesKey] = if (selected) current + encode(service) else current
-        }
-    }
-
-    // DataStore preferences store simple types, so each service is saved as "id<TAB>name<TAB>logo".
-    private fun encode(s: MyService) = listOf(s.id.toString(), s.name, s.logoPath.orEmpty()).joinToString("\t")
-
-    private fun decode(raw: String): MyService? {
-        val parts = raw.split("\t")
-        val id = parts.getOrNull(0)?.toIntOrNull() ?: return null
-        return MyService(id, parts.getOrElse(1) { "" }, parts.getOrNull(2)?.ifBlank { null })
-    }
-}
-
-/**
- * True if a provider on a title is one of the viewer's services. Matches by ID, or by name so
- * "Netflix basic with Ads" counts for Netflix and "Peacock Premium Plus" for Peacock Premium.
- */
-fun List<MyService>.covers(provider: WatchProvider): Boolean {
-    val name = provider.name.lowercase()
-    return any { mine ->
-        val m = mine.name.lowercase()
-        mine.id == provider.id || name.startsWith(m) || m.startsWith(name)
     }
 }

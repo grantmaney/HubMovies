@@ -119,7 +119,6 @@ fun HomeScreen(
             )
             is HomeUiState.Success -> HomeContent(
                 rows = s.rows,
-                hasServices = s.hasServices,
                 onItemClick = onItemClick,
                 onLongPress = { removing = it },
                 nav = NavActions(onSearchClick, onBrowseClick, onSettingsClick, onSurprise = { viewModel.surprise()?.let(onItemClick) }),
@@ -134,7 +133,6 @@ fun HomeScreen(
         TourCard(
             index = tourStep.coerceIn(0, TourSteps.lastIndex),
             onStep = { tourStep = it },
-            onPickServices = { finish(); onSettingsClick() },
             onSkip = { finish() },
         )
     }
@@ -163,7 +161,6 @@ data class NavActions(
 @Composable
 private fun HomeContent(
     rows: List<HomeRow>,
-    hasServices: Boolean,
     onItemClick: (TmdbItem) -> Unit,
     onLongPress: (Pair<String, String>) -> Unit,
     nav: NavActions,
@@ -184,7 +181,7 @@ private fun HomeContent(
         HeroArt(featured?.imageUrl)
         Column(Modifier.fillMaxSize()) {
             TopBar(nav, focusMemory)
-            HeroText(featured, hasServices)
+            HeroText(featured)
             // Rows live in the lower part of the screen; the focused row glides to the top of it.
             PositionFocusedItem(parentFraction = 0f, offset = 46.dp) {
                 LazyColumn(
@@ -318,7 +315,7 @@ private fun SearchButton(onClick: () -> Unit, modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun HeroText(featured: Featured?, hasServices: Boolean) {
+private fun HeroText(featured: Featured?) {
     Column(
         modifier = Modifier.padding(start = 56.dp, top = 18.dp).width(620.dp).height(176.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),

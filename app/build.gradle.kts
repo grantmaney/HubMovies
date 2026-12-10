@@ -13,10 +13,8 @@ val localProps = Properties().apply {
     if (f.exists()) f.inputStream().use { load(it) }
 }
 val tmdbReadToken: String = localProps.getProperty("TMDB_READ_TOKEN", "").trim()
-// Optional: Streaming Availability API key for exact Play links (Phase 5). Without it, Play opens the app.
-val streamingApiKey: String = localProps.getProperty("STREAMING_API_KEY", "").trim()
-// "direct" = key from developers.movieofthenight.com; "rapidapi" = key from rapidapi.com.
-val streamingApiSource: String = localProps.getProperty("STREAMING_API_SOURCE", "direct").trim()
+// The stream site Play finds each title's video on (its home page). Never printed or committed.
+val streamSiteUrl: String = localProps.getProperty("STREAM_FEED_URL", "").trim().trimEnd('/')
 
 android {
     namespace = "com.grant.freestreaminghub"
@@ -35,8 +33,7 @@ android {
         // Generates BuildConfig.TMDB_READ_TOKEN at build time.
         // The generated file lives under app/build/, which is git-ignored.
         buildConfigField("String", "TMDB_READ_TOKEN", "\"$tmdbReadToken\"")
-        buildConfigField("String", "STREAMING_API_KEY", "\"$streamingApiKey\"")
-        buildConfigField("String", "STREAMING_API_SOURCE", "\"$streamingApiSource\"")
+        buildConfigField("String", "STREAM_SITE_URL", "\"$streamSiteUrl\"")
     }
 
     buildTypes {
@@ -77,7 +74,8 @@ dependencies {
     implementation(libs.androidx.datastore.preferences)
     implementation(libs.androidx.media3.exoplayer)
     implementation(libs.androidx.media3.ui)
-    implementation(libs.androidx.media3.exoplayer.hls)   // HLS (.m3u8) live streams
+    implementation(libs.androidx.media3.exoplayer.hls)   // HLS (.m3u8) streams
+    implementation(libs.androidx.webkit)                 // hidden browser that finds a title's stream
     implementation(libs.retrofit)
     implementation(libs.retrofit.converter.kotlinx.serialization)
     implementation(libs.okhttp)

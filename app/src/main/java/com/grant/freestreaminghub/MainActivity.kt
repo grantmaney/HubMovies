@@ -15,6 +15,13 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.grant.freestreaminghub.data.PlaybackPrefs
 
 class MainActivity : ComponentActivity() {
+    companion object {
+        private var ref: java.lang.ref.WeakReference<MainActivity>? = null
+
+        /** The open screen, if any (the hidden stream finder attaches to it). */
+        val current: MainActivity? get() = ref?.get()?.takeIf { !it.isDestroyed }
+    }
+
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         if (event.keyCode == KeyEvent.KEYCODE_BACK && event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) {
             SoundFx.back()
@@ -24,6 +31,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        ref = java.lang.ref.WeakReference(this)
         setContent {
             // Display size (Settings): scale the whole UI by shrinking dp. Starts at Standard until
             // the saved choice loads (a few ms), so there's no visible jump on a default install.

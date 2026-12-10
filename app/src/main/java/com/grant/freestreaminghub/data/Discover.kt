@@ -45,21 +45,16 @@ enum class Decade(val label: String, val from: Int, val to: Int) {
     Older("Before 1960", 1870, 1959),
 }
 
-/** Everything the Browse screen (and Home's service rows) can filter on. */
+/** Everything the Browse screen (and Home's rows) can filter on. */
 data class DiscoverFilters(
     val media: MediaFilter = MediaFilter.All,
     val genre: Genre? = null,
     val decade: Decade? = null,
     val minRating: Int? = null,
-    /** TMDB provider IDs to limit results to (e.g. the viewer's services). Empty = any. */
-    val providerIds: List<Int> = emptyList(),
-    val freeOnly: Boolean = false,
     val sort: SortOption = SortOption.Popular,
 )
 
 object Discover {
-    private const val REGION = "US"
-
     /**
      * One page of results. For "Movies & TV" it fetches both lists at once and interleaves them
      * (movie, show, movie, ...), so neither type crowds out the other.
@@ -104,9 +99,6 @@ object Discover {
             p["$dateField.lte"] = minOf(p["$dateField.lte"] ?: end, end)
         }
         f.minRating?.let { p["vote_average.gte"] = it.toString() }
-        if (f.providerIds.isNotEmpty() || f.freeOnly) p["watch_region"] = REGION
-        if (f.providerIds.isNotEmpty()) p["with_watch_providers"] = f.providerIds.joinToString("|") // "|" = OR
-        if (f.freeOnly) p["with_watch_monetization_types"] = "free|ads"
         return p
     }
 

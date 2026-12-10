@@ -21,22 +21,16 @@ interface TmdbApi {
 
     /** {id} in the path is filled in from the `id` parameter. */
     // append_to_response bundles trailers, cast and "more like this" into the same request.
+    // external_ids gives the IMDb id, which the subtitle and intro databases use.
     @GET("movie/{id}")
-    suspend fun movieDetail(@Path("id") id: Int, @Query("append_to_response") extra: String = "videos,credits,recommendations"): TmdbDetail
+    suspend fun movieDetail(@Path("id") id: Int, @Query("append_to_response") extra: String = "videos,credits,recommendations,external_ids"): TmdbDetail
 
     @GET("tv/{id}")
-    suspend fun tvDetail(@Path("id") id: Int, @Query("append_to_response") extra: String = "videos,aggregate_credits,recommendations"): TmdbDetail
+    suspend fun tvDetail(@Path("id") id: Int, @Query("append_to_response") extra: String = "videos,aggregate_credits,recommendations,external_ids"): TmdbDetail
 
     /** One season of a show, with its episodes. */
     @GET("tv/{id}/season/{season}")
     suspend fun tvSeason(@Path("id") id: Int, @Path("season") season: Int): TmdbSeason
-
-    /** Where a title can be watched, per country (data from JustWatch). */
-    @GET("movie/{id}/watch/providers")
-    suspend fun movieWatchProviders(@Path("id") id: Int): WatchProvidersResponse
-
-    @GET("tv/{id}/watch/providers")
-    suspend fun tvWatchProviders(@Path("id") id: Int): WatchProvidersResponse
 
     /** "People who liked this also liked": TMDB's own recommendations for a title. */
     @GET("movie/{id}/recommendations")
@@ -57,16 +51,9 @@ interface TmdbApi {
         @Query("page") page: Int = 1,
     ): TmdbPage
 
-    /** Every streaming service TMDB knows in a country, with logos (used by Settings). */
-    @GET("watch/providers/movie")
-    suspend fun movieProviderList(@Query("watch_region") region: String = "US"): ProviderList
-
-    @GET("watch/providers/tv")
-    suspend fun tvProviderList(@Query("watch_region") region: String = "US"): ProviderList
-
     /**
      * Filtered browsing ("discover"). Filters go in as query parameters, e.g.
-     * with_watch_providers=8, with_genres=35, sort_by=popularity.desc. See DiscoverFilters.
+     * with_genres=35, sort_by=popularity.desc. See DiscoverFilters.
      */
     @GET("discover/movie")
     suspend fun discoverMovies(@QueryMap params: Map<String, String>): TmdbPage

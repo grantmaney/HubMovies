@@ -24,10 +24,10 @@ object HubApp {
         (System.getProperty("hub.data")?.let(::File) ?: File(System.getenv("APPDATA") ?: System.getProperty("user.home"), "HubMovies")).apply { mkdirs() }
     }
 
-    /** Where downloaded files are cached (caption files, availability answers). */
+    /** Where downloaded files are cached (subtitles, intro times, the hidden browser's script). */
     val cacheDir: File by lazy { File(dataDir, "cache").apply { mkdirs() } }
 
-    /** App-wide settings (my services, display, sounds). */
+    /** App-wide settings (playback, captions, display, sounds). */
     lateinit var settings: SettingsRepository
         private set
 
@@ -38,6 +38,7 @@ object HubApp {
     fun init() {
         settings = SettingsRepository(PreferenceDataStoreFactory.create { File(dataDir, "settings.preferences_pb") })
         library = LibraryRepository(PreferenceDataStoreFactory.create { File(dataDir, "library.preferences_pb") })
+        appScope.launch { library.clearOldData() }
         SoundFx.init()
         appScope.launch { settings.playback.collect { SoundFx.enabled = it.uiSounds } }
     }

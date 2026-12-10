@@ -14,6 +14,7 @@ coil = "3.3.0"
 navigation = "2.10.2"
 datastore = "1.2.1"
 media3 = "1.11.1"
+webkit = "1.18.0"
 junit = "4.13.2"
 # Windows app (desktop/), same versions as Sports LIVE's: Compose Multiplatform 1.10.x is the
 # newest line built with Kotlin 2.2.
@@ -49,6 +50,7 @@ androidx-datastore-preferences = { group = "androidx.datastore", name = "datasto
 androidx-media3-exoplayer = { group = "androidx.media3", name = "media3-exoplayer", version.ref = "media3" }
 androidx-media3-exoplayer-hls = { group = "androidx.media3", name = "media3-exoplayer-hls", version.ref = "media3" }
 androidx-media3-ui = { group = "androidx.media3", name = "media3-ui", version.ref = "media3" }
+androidx-webkit = { group = "androidx.webkit", name = "webkit", version.ref = "webkit" }
 junit = { group = "junit", name = "junit", version.ref = "junit" }
 # Windows app (desktop/)
 jb-lifecycle-viewmodel-compose = { group = "org.jetbrains.androidx.lifecycle", name = "lifecycle-viewmodel-compose", version.ref = "jbLifecycle" }

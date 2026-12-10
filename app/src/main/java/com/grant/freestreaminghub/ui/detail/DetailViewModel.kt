@@ -1,45 +1,32 @@
 package com.grant.freestreaminghub.ui.detail
 
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.setValue
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.navigation.toRoute
 import com.grant.freestreaminghub.HubApp
-import com.grant.freestreaminghub.data.Availability
-import com.grant.freestreaminghub.data.TitleLinks
 import com.grant.freestreaminghub.data.SavedTitle
-import com.grant.freestreaminghub.data.Started
+import com.grant.freestreaminghub.data.StreamTarget
+import com.grant.freestreaminghub.data.Streams
 import com.grant.freestreaminghub.data.TmdbClient
 import com.grant.freestreaminghub.data.TmdbDetail
 import com.grant.freestreaminghub.data.TmdbEpisode
-import com.grant.freestreaminghub.data.WatchGroup
-import com.grant.freestreaminghub.data.toGroups
+import com.grant.freestreaminghub.data.WatchProgress
 import com.grant.freestreaminghub.ui.DetailRoute
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.async
-import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
-import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
-
-/** Country for watch providers. Phase 4 makes this a setting. */
-private const val REGION = "US"
 
 sealed interface DetailUiState {
     data object Loading : DetailUiState
-    data class Success(
-        val detail: TmdbDetail,
-        val mediaType: String,
-        /** Ways to watch in the US, or null if that part failed to load. Empty = nowhere. */
-        val watchGroups: List<WatchGroup>?,
-    ) : DetailUiState
+    data class Success(val detail: TmdbDetail, val mediaType: String) : DetailUiState
     data class Error(val message: String) : DetailUiState
 }
 
@@ -50,12 +37,16 @@ sealed interface EpisodesUiState {
     data class Error(val message: String) : EpisodesUiState
 }
 
+/** What the big Play button does: which movie/episode, from where, and its label. */
+data class PlayPlan(val target: StreamTarget, val startMs: Long, val label: String, val note: String? = null)
+
 /**
  * Navigation puts the route's arguments into SavedStateHandle;
  * toRoute() turns them back into a DetailRoute.
  */
 class DetailViewModel(savedStateHandle: SavedStateHandle) : ViewModel() {
     private val route = savedStateHandle.toRoute<DetailRoute>()
+    private val key = "${route.mediaType}-${route.id}"
 
     private val _state = MutableStateFlow<DetailUiState>(DetailUiState.Loading)
     val state: StateFlow<DetailUiState> = _state.asStateFlow()
@@ -64,41 +55,21 @@ class DetailViewModel(savedStateHandle: SavedStateHandle) : ViewModel() {
     private val _selectedSeason = MutableStateFlow<Int?>(null)
     val selectedSeason: StateFlow<Int?> = _selectedSeason.asStateFlow()
 
-    /** Exact play links from the availability API; null until loaded, or if there's no key. */
-    private val _links = MutableStateFlow<TitleLinks?>(null)
-    val links: StateFlow<TitleLinks?> = _links.asStateFlow()
-
     private val _episodes = MutableStateFlow<EpisodesUiState>(EpisodesUiState.Loading)
     val episodes: StateFlow<EpisodesUiState> = _episodes.asStateFlow()
 
     // Seasons already fetched, so switching back to one is instant (and saves API calls).
     private val seasonCache = mutableMapOf<Int, List<TmdbEpisode>>()
     private var seasonJob: Job? = null
+    private var warmJob: Job? = null
+
+    /** Where the viewer is in this title (a show: the episode watched last), or null. */
+    val progress: StateFlow<WatchProgress?> = HubApp.library.progress
+        .map { list -> list.firstOrNull { it.id == key } }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
     init {
         load()
-    }
-
-    /** When Play last sent the viewer to another app (Compose state, so the page updates). */
-    var playedAt by androidx.compose.runtime.mutableLongStateOf(0L)
-
-    /** Where this title was last started in a streaming app, or null. */
-    val started: StateFlow<Started?> = HubApp.library.started
-        .map { list -> list.firstOrNull { it.title.mediaType == route.mediaType && it.title.id == route.id } }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
-
-    /** Remembers that Play sent the viewer to [provider] (and which episode), for Continue watching. */
-    fun recordStarted(provider: String, season: Int?, episode: Int?) {
-        val detail = (state.value as? DetailUiState.Success)?.detail ?: return
-        HubApp.appScope.launch {
-            // Wait until the other app is on screen, so the button doesn't flip to "Continue" first.
-            kotlinx.coroutines.delay(1_500)
-            HubApp.library.recordStarted(Started(detail.toSaved(route.mediaType), provider, season, episode))
-        }
-    }
-
-    fun removeStarted() {
-        HubApp.appScope.launch { HubApp.library.removeStarted("${route.mediaType}-${route.id}") }
     }
 
     /** Whether this title is on the watchlist. */
@@ -110,6 +81,57 @@ class DetailViewModel(savedStateHandle: SavedStateHandle) : ViewModel() {
         val detail = (state.value as? DetailUiState.Success)?.detail ?: return
         val add = !onWatchlist.value
         viewModelScope.launch { HubApp.library.setOnWatchlist(detail.toSaved(route.mediaType), add) }
+    }
+
+    /** "Start over" / removing it from Continue watching. */
+    fun forgetProgress() {
+        HubApp.appScope.launch { HubApp.library.removeProgress(key) }
+    }
+
+    /**
+     * The Play button: resume where you stopped, the next episode after one you finished, or
+     * the start (a show's first episode).
+     */
+    fun plan(detail: TmdbDetail, p: WatchProgress?): PlayPlan {
+        if (route.mediaType != "tv") {
+            val target = StreamTarget("movie", route.id)
+            return if (p != null && p.isResumable) {
+                PlayPlan(target, p.positionMs, "Resume", note = minutesLeft(p))
+            } else {
+                PlayPlan(target, 0, "Play")
+            }
+        }
+        if (p?.season != null && p.episode != null && !p.isFinished) {
+            val target = StreamTarget("tv", route.id, p.season, p.episode)
+            val ep = "S${p.season} E${p.episode}"
+            return when {
+                p.isResumable -> PlayPlan(target, p.positionMs, "Resume $ep", note = minutesLeft(p))
+                p.isUpNext -> PlayPlan(target, 0, "Play $ep", note = "Next episode")
+                // Started but barely watched: that episode again from the start.
+                else -> PlayPlan(target, 0, "Play $ep")
+            }
+        }
+        val first = detail.defaultSeason() ?: 1
+        return PlayPlan(StreamTarget("tv", route.id, first, 1), 0, "Play S$first E1")
+    }
+
+    private fun minutesLeft(p: WatchProgress): String? {
+        if (p.durationMs <= 0) return null
+        val min = ((p.durationMs - p.positionMs) / 60_000).coerceAtLeast(1)
+        return if (min >= 60) "${min / 60} h ${min % 60} min left" else "$min min left"
+    }
+
+    /**
+     * Starts finding the Play button's stream in the background a moment after the page opens,
+     * so pressing Play usually starts the video at once. Cancelled if you leave the page.
+     */
+    fun warmUp(target: StreamTarget) {
+        if (Streams.cached(target) != null) return
+        warmJob?.cancel()
+        warmJob = viewModelScope.launch {
+            delay(700)
+            runCatching { Streams.find(target) }
+        }
     }
 
     /** Shows a season's episodes, fetching them the first time. */
@@ -138,27 +160,14 @@ class DetailViewModel(savedStateHandle: SavedStateHandle) : ViewModel() {
         _state.value = DetailUiState.Loading
         viewModelScope.launch {
             _state.value = try {
-                coroutineScope {
-                    val api = TmdbClient.api
-                    val isTv = route.mediaType == "tv"
-                    // Start both requests at once; the providers request is optional.
-                    val detail = async { if (isTv) api.tvDetail(route.id) else api.movieDetail(route.id) }
-                    val providers = async {
-                        runCatching {
-                            val response = if (isTv) api.tvWatchProviders(route.id) else api.movieWatchProviders(route.id)
-                            response.results[REGION]?.toGroups().orEmpty()
-                        }.getOrNull()
-                    }
-                    val loaded = detail.await()
-                    // Exact links load in the background; Play works (opening the app) until they arrive.
-                    if (_links.value == null) {
-                        viewModelScope.launch { _links.value = Availability.links(route.mediaType, route.id) }
-                    }
-                    // Start TV shows on season 1 (or the first listed if there's no season 1).
-                    if (isTv) loaded.defaultSeason()?.let { selectSeason(it) }
-                    DetailUiState.Success(loaded, route.mediaType, providers.await())
-                }
+                val api = TmdbClient.api
+                val isTv = route.mediaType == "tv"
+                val loaded = if (isTv) api.tvDetail(route.id) else api.movieDetail(route.id)
+                // Shows open on the season you're watching (else season 1).
+                if (isTv) (progress.value?.season?.takeIf { s -> loaded.seasons.any { it.seasonNumber == s } } ?: loaded.defaultSeason())?.let { selectSeason(it) }
+                DetailUiState.Success(loaded, route.mediaType)
             } catch (e: Exception) {
+                if (e is CancellationException) throw e
                 DetailUiState.Error("${e::class.simpleName}: ${e.message}")
             }
         }
@@ -169,7 +178,7 @@ private fun TmdbDetail.toSaved(mediaType: String) =
     SavedTitle(mediaType, id, displayTitle, posterPath, System.currentTimeMillis())
 
 /** Season 1 if it exists, else the first real season, else Specials (season 0). */
-private fun TmdbDetail.defaultSeason(): Int? {
+fun TmdbDetail.defaultSeason(): Int? {
     val numbers = seasons.map { it.seasonNumber }
     return when {
         1 in numbers -> 1

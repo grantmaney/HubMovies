@@ -43,7 +43,7 @@ import androidx.compose.ui.focus.onFocusChanged
 import com.grant.freestreaminghub.ui.components.SoundFx
 
 /**
- * Display & playback: a list of rows. OK flips a switch or steps to the next option
+ * Playback (and display): a list of rows. OK flips a switch or steps to the next option
  * (e.g. Size: Medium -> Large). The preview shows exactly how captions will look.
  */
 @Composable
@@ -52,16 +52,21 @@ fun PlaybackSettings(prefs: PlaybackPrefs, onChange: ((PlaybackPrefs) -> Playbac
         modifier.verticalScroll(rememberScrollState()).padding(top = 40.dp, bottom = 40.dp, end = 48.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        Text("Display & playback", style = MaterialTheme.typography.headlineSmall, modifier = Modifier.padding(bottom = 8.dp))
-        GroupLabel("General")
-        SettingRow("Display size", "How big text and posters are on the TV", value = prefs.displaySize.label) { onChange { it.copy(displaySize = it.displaySize.next()) } }
-        SettingRow("UI sounds", "Soft clicks as you move and select", on = prefs.uiSounds) { onChange { it.copy(uiSounds = !it.uiSounds) } }
+        Text("Playback", style = MaterialTheme.typography.headlineSmall, modifier = Modifier.padding(bottom = 8.dp))
+        GroupLabel("Video")
+        SettingRow("Quality", "Lower uses less data; drops to the next one down when a title doesn't have it", value = prefs.quality.label) { onChange { it.copy(quality = it.quality.next()) } }
+        GroupLabel("Shows")
+        SettingRow("Play the next episode", "When the credits start, count down 15 seconds and play it", on = prefs.autoplayNext) { onChange { it.copy(autoplayNext = !it.autoplayNext) } }
+        SettingRow("Skip intros and recaps automatically", "Off: a Skip intro button shows instead", on = prefs.autoSkipIntro) { onChange { it.copy(autoSkipIntro = !it.autoSkipIntro) } }
         GroupLabel("Captions")
         CaptionPreview(prefs)
-        SettingRow("Captions", on = prefs.captionsOn) { onChange { it.copy(captionsOn = !it.captionsOn) } }
+        SettingRow("Captions", "English (CC) adds sound descriptions like [door slams]", value = prefs.captions.label) { onChange { it.copy(captions = it.captions.next()) } }
         SettingRow("Size", value = prefs.captionSize.label) { onChange { it.copy(captionSize = it.captionSize.next()) } }
         SettingRow("Text color", value = prefs.captionColor.label) { onChange { it.copy(captionColor = it.captionColor.next()) } }
         SettingRow("Background", value = prefs.captionBackground.label) { onChange { it.copy(captionBackground = it.captionBackground.next()) } }
+        GroupLabel("Display")
+        SettingRow("Display size", "How big text and posters are on the TV", value = prefs.displaySize.label) { onChange { it.copy(displaySize = it.displaySize.next()) } }
+        SettingRow("UI sounds", "Soft clicks as you move and select", on = prefs.uiSounds) { onChange { it.copy(uiSounds = !it.uiSounds) } }
     }
 }
 

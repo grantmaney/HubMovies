@@ -38,21 +38,21 @@ internal data class TourStep(val title: String, val lines: List<String>)
 
 /**
  * The first-start tour, the same as Sports LIVE's: a card low on the screen (Home stays visible
- * above it) with a few short steps, ending on picking your services. Settings > About replays it.
+ * above it) with a few short steps. Settings > About replays it.
  * Keep it short: no obvious explanations.
  */
 internal val TourSteps = listOf(
     TourStep("Welcome to Hub Movies", listOf(
-        "Every movie and show, and everywhere you can watch it.",
+        "Every movie and show, playing right here.",
     )),
-    TourStep("Where to watch", listOf(
-        "A title's page lists every way to watch it, best first. Play opens it in that app.",
+    TourStep("Play", listOf(
+        "Press Play on any title and it starts in a few seconds. Pick the picture quality in Settings.",
+    )),
+    TourStep("While watching", listOf(
+        "Down: subtitles, quality and speed. Hold Right or Left to fast-forward or rewind. Shows skip intros and roll into the next episode.",
     )),
     TourStep("Continue watching", listOf(
-        "What you started stays at the top of Home. Hold OK on one to remove it.",
-    )),
-    TourStep("Your services", listOf(
-        "Pick the services you have, and Home and Play put them first. Settings > About shows this tour again.",
+        "What you started stays at the top of Home. Hold OK on one to remove it. Settings > About shows this tour again.",
     )),
 )
 
@@ -60,7 +60,6 @@ internal val TourSteps = listOf(
 internal fun TourCard(
     index: Int,
     onStep: (Int) -> Unit,
-    onPickServices: () -> Unit,
     onSkip: () -> Unit,
     steps: List<TourStep> = TourSteps,
 ) {
@@ -100,8 +99,8 @@ internal fun TourCard(
             Spacer(Modifier.height(16.dp))
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                 if (last) {
-                    SecondaryButton("Pick my services", onPickServices, Modifier.focusRequester(first), primary = true)
-                    SecondaryButton("Not now", onSkip)
+                    SecondaryButton("Start watching", onSkip, Modifier.focusRequester(first), primary = true)
+                    SecondaryButton("Previous", { onStep(index - 1) })
                 } else {
                     SecondaryButton("Next", { onStep(index + 1) }, Modifier.focusRequester(first), primary = true)
                     if (index > 0) SecondaryButton("Previous", { onStep(index - 1) })

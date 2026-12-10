@@ -5,6 +5,11 @@ import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlin.math.roundToInt
 
+/** Match scores from the latest "Top picks", so a title's page can show "97% match". */
+object MatchScores {
+    val byKey = java.util.concurrent.ConcurrentHashMap<String, Int>()
+}
+
 /** A recommended title and how well it matches (0..100), shown as a "97% match" on its page. */
 data class Pick(val item: TmdbItem, val match: Int)
 
@@ -14,7 +19,7 @@ data class ForYou(val topPicks: List<Pick> = emptyList())
 /**
  * Recommendations from what you watch, without a paid AI service ("collaborative filtering lite"):
  *
- * 1. Seeds: titles you pressed Play on, most recent first.
+ * 1. Seeds: titles you've watched here, most recent first.
  * 2. For each seed, ask TMDB "people who liked this also liked..." (its recommendations list).
  * 3. A candidate scores points every time a seed recommends it, more for recent watches and for
  *    being high on a seed's list, plus a bonus for the genres your watches share and a little

@@ -5,10 +5,8 @@ import androidx.lifecycle.viewModelScope
 import com.grant.freestreaminghub.HubApp
 import com.grant.freestreaminghub.data.Discover
 import com.grant.freestreaminghub.data.DiscoverFilters
-import com.grant.freestreaminghub.data.Access
 import com.grant.freestreaminghub.data.MatchScores
 import com.grant.freestreaminghub.data.MediaFilter
-import com.grant.freestreaminghub.data.MyService
 import com.grant.freestreaminghub.data.SortOption
 import com.grant.freestreaminghub.data.Recommender
 import com.grant.freestreaminghub.data.TmdbClient
@@ -24,11 +22,11 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.transformLatest
 import kotlinx.coroutines.launch
 import com.grant.freestreaminghub.data.SavedTitle
+import com.grant.freestreaminghub.data.WatchProgress
 
 /**
  * One horizontal row of TMDB posters on the home screen.
@@ -48,7 +46,7 @@ data class HomeRow(
 /** Everything the home screen can be showing. */
 sealed interface HomeUiState {
     data object Loading : HomeUiState
-    data class Success(val rows: List<HomeRow>, val hasServices: Boolean) : HomeUiState
+    data class Success(val rows: List<HomeRow>) : HomeUiState
     data class Error(val message: String) : HomeUiState
 }
 
@@ -58,17 +56,17 @@ class HomeViewModel : ViewModel() {
     private var lastSuccess: HomeUiState.Success? = null
 
     /**
-     * Rebuilds the rows whenever the viewer's services change (e.g. after visiting Settings)
-     * or Retry is pressed. transformLatest cancels a load that's still running if a newer one starts.
+     * Rebuilds the rows when Retry is pressed. transformLatest cancels a load that's still
+     * running if a newer one starts.
      */
     private val remoteState: Flow<HomeUiState> =
-        combine(HubApp.settings.myServices.distinctUntilChanged(), retries) { services, _ -> services }
-            .transformLatest { services ->
+        retries
+            .transformLatest {
                 // Keep showing the old rows while refreshing, instead of flashing "Loading…".
                 if (lastSuccess == null) emit(HomeUiState.Loading)
                 emit(
                     try {
-                        HomeUiState.Success(fetchRows(services), hasServices = services.isNotEmpty())
+                        HomeUiState.Success(fetchRows())
                             .also { lastSuccess = it }
                     } catch (e: Exception) {
                         if (e is kotlinx.coroutines.CancellationException) throw e
@@ -79,26 +77,23 @@ class HomeViewModel : ViewModel() {
             }
 
     /**
-     * Everything started and not finished, newest first: titles played here in the app (with
-     * exact progress) and shows/movies opened in a streaming app (with the episode as a badge).
+     * Everything started and not finished, newest first, with a progress bar. A show stays on
+     * the row after an episode ends when there's a next one (badge "S1 E3").
      */
-    private val continueRow: Flow<HomeRow?> = combine(HubApp.library.progress, HubApp.library.started) { progress, started ->
-        // In-app progress is saved under "movie-1234"; older entries under other ids are skipped.
-        val open = progress.filter { it.isResumable }.mapNotNull { p -> p.savedTitle()?.let { it to p } }.take(20)
-        if (open.isEmpty() && started.isEmpty()) return@combine null
-        val titles = (open.map { it.first } + started.map { it.title }).sortedByDescending { it.at }.distinctBy { it.key }
+    private val continueRow: Flow<HomeRow?> = HubApp.library.progress.map { progress ->
+        val open = progress.filter { it.isOpen }.mapNotNull { p -> p.savedTitle()?.let { it to p } }.take(20)
+        if (open.isEmpty()) return@map null
         HomeRow(
             title = "Continue watching",
-            items = full(titles),
-            progress = open.associate { (t, p) -> t.key to p.fraction },
-            badges = started.associate { "${it.title.mediaType}-${it.title.id}" to (it.episodeLabel ?: "Continue") },
+            items = full(open.map { it.first }),
+            progress = open.filter { it.second.isResumable }.associate { (t, p) -> t.key to p.fraction },
+            badges = open.mapNotNull { (t, p) -> p.episodeLabel?.let { t.key to it } }.toMap(),
         )
     }
 
-    private fun com.grant.freestreaminghub.data.WatchProgress.savedTitle(): SavedTitle? {
-        val (type, num) = id.split("-", limit = 2).takeIf { it.size == 2 } ?: return null
-        if (type != "movie" && type != "tv") return null
-        return SavedTitle(type, num.toIntOrNull() ?: return null, title, null, updatedAt)
+    private fun WatchProgress.savedTitle(): SavedTitle? {
+        val id = tmdbId ?: return null
+        return SavedTitle(mediaType, id, title, null, updatedAt)
     }
 
     // Saved titles only keep a name and poster. Fill in the rest (backdrop, year, rating,
@@ -132,7 +127,7 @@ class HomeViewModel : ViewModel() {
     val state: StateFlow<HomeUiState> = combine(remoteState, continueRow, watchlistRow) { remote, cont, watch ->
         if (remote !is HomeUiState.Success) return@combine remote
         val rows = remote.rows.toMutableList()
-        watch?.let { rows.add(rows.indexOfFirst { it.title == TRENDING || it.title == TRENDING_MINE }.let { i -> if (i < 0) 0 else i + 1 }, it) }
+        watch?.let { rows.add(rows.indexOfFirst { it.title == TRENDING }.let { i -> if (i < 0) 0 else i + 1 }, it) }
         cont?.let { rows.add(0, it) }
         remote.copy(rows = rows)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), HomeUiState.Loading)
@@ -142,8 +137,8 @@ class HomeViewModel : ViewModel() {
     }
 
     /**
-     * "Surprise me": a random well-rated title from what Home is showing (so it's on your
-     * services when you've picked them), avoiding the last few surprises.
+     * "Surprise me": a random well-rated title from what Home is showing, avoiding the last
+     * few surprises.
      */
     fun surprise(): TmdbItem? {
         val rows = (state.value as? HomeUiState.Success)?.rows.orEmpty().filter { it.title != "Continue watching" }
@@ -157,78 +152,42 @@ class HomeViewModel : ViewModel() {
 
     private val recentSurprises = mutableListOf<String>()
 
-    /** Takes a title ("tv-1234") off Continue watching: its in-app resume point and its streaming-app record. */
+    /** Takes a title ("tv-1234") off Continue watching (forgets its resume point). */
     fun removeFromContinue(titleKey: String) {
-        HubApp.appScope.launch {
-            HubApp.library.removeProgress(titleKey)
-            HubApp.library.removeStarted(titleKey)
-        }
+        HubApp.appScope.launch { HubApp.library.removeProgress(titleKey) }
     }
 
-    /**
-     * Fetches all rows at the same time. With services picked in Settings, every row is limited
-     * to titles you can actually watch: on one of your services, or free. Without services,
-     * Home shows everything (and a tip to pick them).
-     */
-    private suspend fun fetchRows(services: List<MyService>): List<HomeRow> = coroutineScope {
+    /** Fetches all rows at the same time. */
+    private suspend fun fetchRows(): List<HomeRow> = coroutineScope {
         val api = TmdbClient.api
-        val mine = services.isNotEmpty()
-        val ids = services.map { it.id }
-        suspend fun watchable(items: List<TmdbItem>) = if (mine) Access.filter(items, services) else items
-
         val forYou = async {
             runCatching {
-                // Based only on what you watch: titles you pressed Play on (most recent first).
-                val watched = HubApp.library.started.first().map { it.title }
+                // Based only on what you watch here (most recent first).
+                val watched = HubApp.library.progress.first().mapNotNull { it.savedTitle() }
                 val watchlist = HubApp.library.watchlist.first()
                 if (watched.isEmpty()) null else Recommender.build(watched, exclude = watchlist.map { it.key }.toSet())
             }.getOrNull()
         }
-        val trending = async { watchable(api.trending().results.filter { it.mediaType != "person" }) }
-        // On your services: discover filtered by your providers. Otherwise the plain popular lists.
-        val movies = async {
-            if (mine) Discover.page(DiscoverFilters(media = MediaFilter.Movies, providerIds = ids)).items
-            else api.popularMovies().results.map { it.copy(mediaType = "movie") }
-        }
-        val tv = async {
-            if (mine) Discover.page(DiscoverFilters(media = MediaFilter.Tv, providerIds = ids)).items
-            else api.popularTv().results.map { it.copy(mediaType = "tv") }
-        }
-        val newest = async {
-            if (!mine) null else runCatching {
-                HomeRow("New on your services", Discover.page(DiscoverFilters(providerIds = ids, sort = SortOption.Newest)).items)
-            }.getOrNull()
-        }
-        val serviceRows = services.take(MAX_SERVICE_ROWS).map { service ->
-            async {
-                runCatching {
-                    HomeRow("Popular on ${service.name}", Discover.page(DiscoverFilters(providerIds = listOf(service.id))).items)
-                }.getOrNull()
-            }
-        }
-        val free = async {
-            runCatching { HomeRow("Free to watch", Discover.page(DiscoverFilters(freeOnly = true)).items, badge = "Free") }
-                .getOrNull()
-        }
+        val trending = async { api.trending().results.filter { it.mediaType != "person" } }
+        val movies = async { api.popularMovies().results.map { it.copy(mediaType = "movie") } }
+        val tv = async { api.popularTv().results.map { it.copy(mediaType = "tv") } }
+        val topMovies = async { runCatching { Discover.page(DiscoverFilters(media = MediaFilter.Movies, sort = SortOption.TopRated)).items }.getOrNull() }
+        val topTv = async { runCatching { Discover.page(DiscoverFilters(media = MediaFilter.Tv, sort = SortOption.TopRated)).items }.getOrNull() }
         val fy = forYou.await()
         // Match scores are shown on a title's page, not on the posters.
         fy?.topPicks?.forEach { MatchScores.byKey["${it.item.mediaType}-${it.item.id}"] = it.match }
-        val picks = fy?.topPicks?.map { it.item }?.let { watchable(it) }.orEmpty()
+        val picks = fy?.topPicks?.map { it.item }.orEmpty()
         buildList {
             if (picks.isNotEmpty()) add(HomeRow("Top picks for you", items = picks))
-            add(HomeRow(if (mine) TRENDING_MINE else TRENDING, trending.await()))
-            newest.await()?.takeIf { !it.isEmpty }?.let(::add)
-            serviceRows.awaitAll().filterNotNull().filter { !it.isEmpty }.forEach(::add)
-            free.await()?.takeIf { !it.isEmpty }?.let(::add)
-            add(HomeRow(if (mine) "Movies on your services" else "Popular movies", movies.await()))
-            add(HomeRow(if (mine) "Shows on your services" else "Popular TV", tv.await()))
+            add(HomeRow(TRENDING, trending.await()))
+            add(HomeRow("Popular movies", movies.await()))
+            add(HomeRow("Popular shows", tv.await()))
+            topMovies.await()?.let { add(HomeRow("Top rated movies", it)) }
+            topTv.await()?.let { add(HomeRow("Top rated shows", it)) }
         }.filter { !it.isEmpty }
     }
 
     private companion object {
         const val TRENDING = "Trending this week"
-        const val TRENDING_MINE = "Trending on your services"
-        /** Keeps Home quick to load and scroll even if someone picks 15 services. */
-        const val MAX_SERVICE_ROWS = 6
     }
 }

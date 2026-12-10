@@ -52,7 +52,7 @@ private val StillShape = RoundedCornerShape(8.dp)
 /**
  * Season picker plus a row of episode cards for the selected season.
  * Focusing an episode shows its description underneath; OK calls [onEpisodeClick].
- * [playHint] (e.g. "OK opens Hulu") tells the viewer what OK will do.
+ * [playHint] tells the viewer what OK will do.
  */
 @OptIn(ExperimentalTvMaterial3Api::class) // tv-material's FilterChip is still marked experimental.
 @Composable
@@ -63,6 +63,10 @@ fun Episodes(
     playHint: String,
     onSeasonClick: (Int) -> Unit,
     onEpisodeClick: (TmdbEpisode) -> Unit,
+    /** How far into an episode the viewer is (0..1), for a bar on its still; null = not started. */
+    progressOf: (TmdbEpisode) -> Float? = { null },
+    /** The episode to put focus on when the row first shows (e.g. the one to resume). */
+    focusEpisode: Int? = null,
 ) {
     // Keyed on the season so switching seasons clears the previous season's description.
     var focusedEpisode by remember(selectedSeason) { mutableStateOf<TmdbEpisode?>(null) }
@@ -128,7 +132,14 @@ fun Episodes(
                 if (episodes.episodes.isEmpty()) {
                     RowPlaceholder("No episodes listed for this season yet.")
                 } else {
+                    val rowState = androidx.compose.foundation.lazy.rememberLazyListState()
+                    // Start the row at the episode you're on, so it's in view.
+                    androidx.compose.runtime.LaunchedEffect(selectedSeason, focusEpisode) {
+                        val i = episodes.episodes.indexOfFirst { it.episodeNumber == focusEpisode }
+                        if (i > 0) rowState.scrollToItem(i)
+                    }
                     LazyRow(
+                        state = rowState,
                         modifier = Modifier.focusRestorer(),
                         contentPadding = PaddingValues(horizontal = 48.dp, vertical = 10.dp),
                         horizontalArrangement = Arrangement.spacedBy(20.dp),
@@ -138,6 +149,7 @@ fun Episodes(
                                 episode = episode,
                                 onClick = { onEpisodeClick(episode) },
                                 onFocused = { focusedEpisode = episode },
+                                progress = progressOf(episode),
                             )
                         }
                     }
@@ -148,7 +160,7 @@ fun Episodes(
 }
 
 @Composable
-private fun EpisodeCard(episode: TmdbEpisode, onClick: () -> Unit, onFocused: () -> Unit) {
+private fun EpisodeCard(episode: TmdbEpisode, onClick: () -> Unit, onFocused: () -> Unit, progress: Float?) {
     // On focus, scroll the whole column (still + title + runtime) into view, not just the still.
     val bringIntoView = remember { BringIntoViewRequester() }
     val scope = rememberCoroutineScope()
@@ -183,6 +195,12 @@ private fun EpisodeCard(episode: TmdbEpisode, onClick: () -> Unit, onFocused: ()
                     .fillMaxSize()
                     .background(Hub.Surface),
             )
+            if (progress != null) {
+                androidx.compose.foundation.layout.Box(Modifier.fillMaxSize(), contentAlignment = androidx.compose.ui.Alignment.BottomStart) {
+                    androidx.compose.foundation.layout.Box(Modifier.fillMaxWidth().height(4.dp).background(Color.Black.copy(alpha = 0.5f)))
+                    androidx.compose.foundation.layout.Box(Modifier.fillMaxWidth(progress.coerceIn(0.02f, 1f)).height(4.dp).background(Hub.Accent))
+                }
+            }
         }
         Text(
             text = "${episode.episodeNumber}. ${episode.name}",

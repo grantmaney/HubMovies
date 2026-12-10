@@ -73,8 +73,6 @@ fun BrowseScreen(onItemClick: (TmdbItem) -> Unit, viewModel: BrowseViewModel = v
                         state = state,
                         focusMemory = focusMemory,
                         onOpen = { picker = it },
-                        onToggleMine = { viewModel.setMyServicesOnly(!state.myServicesOnly) },
-                        onToggleFree = { viewModel.setFilters(f.copy(freeOnly = !f.freeOnly)) },
                     )
                     StatusLine(state)
                 }
@@ -112,8 +110,6 @@ private fun FilterBar(
     state: BrowseUiState,
     focusMemory: FocusMemory,
     onOpen: (Picker) -> Unit,
-    onToggleMine: () -> Unit,
-    onToggleFree: () -> Unit,
 ) {
     val f = state.filters
     val colors = FilterChipDefaults.colors(
@@ -143,10 +139,6 @@ private fun FilterBar(
         item { Chip("chip-decade", f.decade?.label ?: "Decade", f.decade != null) { onOpen(Picker.Decade) } }
         item { Chip("chip-rating", f.minRating?.let { "★ $it+" } ?: "Rating", f.minRating != null) { onOpen(Picker.Rating) } }
         item { Chip("chip-sort", "Sort: ${f.sort.label}", f.sort != SortOption.Popular) { onOpen(Picker.Sort) } }
-        if (state.hasServices) {
-            item { Chip("chip-mine", "My services", state.myServicesOnly, onToggleMine) }
-        }
-        item { Chip("chip-free", "Free only", f.freeOnly, onToggleFree) }
     }
 }
 
@@ -156,7 +148,7 @@ private fun StatusLine(state: BrowseUiState) {
         state.error != null -> "Couldn't load: ${state.error}"
         state.loading && state.items.isEmpty() -> "Loading…"
         state.items.isEmpty() -> "Nothing matches these filters. Try loosening one."
-        else -> if (state.myServicesOnly) "On your services" else "Everything (all services)"
+        else -> "Every movie and show plays right here"
     }
     Text(text, color = Hub.TextDim, fontSize = 15.sp, modifier = Modifier.padding(top = 2.dp))
 }

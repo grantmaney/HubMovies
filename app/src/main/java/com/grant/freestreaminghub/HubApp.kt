@@ -30,8 +30,8 @@ class HubApp : Application() {
         library = LibraryRepository(libraryStore)
         SoundFx.init(this)
         appScope.launch { settings.playback.collect { SoundFx.enabled = it.uiSounds } }
-        // Old builds kept every title page you opened; that history is no longer used.
-        appScope.launch { library.clearOpenedHistory() }
+        // Data older builds kept (opened titles, apps started) is no longer used.
+        appScope.launch { library.clearOldData() }
     }
 
     companion object {
@@ -45,17 +45,14 @@ class HubApp : Application() {
         lateinit var appContext: Application
             private set
 
-        /** Where downloaded files are cached (caption files, availability answers). */
+        /** Where downloaded files are cached (subtitle files). */
         val cacheDir: File get() = appContext.cacheDir
 
-        /** The app's own files (streams.json from the scraper). */
-        val dataDir: File get() = appContext.filesDir
-
-        /** App-wide settings (my services). Ready before any screen opens. */
+        /** App-wide settings (quality, captions, display). Ready before any screen opens. */
         lateinit var settings: SettingsRepository
             private set
 
-        /** Watchlist, recently opened titles, and resume points. Stays on this TV. */
+        /** Watchlist and resume points. Stays on this TV. */
         lateinit var library: LibraryRepository
             private set
     }

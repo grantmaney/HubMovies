@@ -11,9 +11,6 @@ data class TmdbPage(
     @SerialName("total_pages") val totalPages: Int = 1,
 )
 
-@Serializable
-data class ProviderList(val results: List<WatchProvider> = emptyList())
-
 /**
  * A movie or TV show from a TMDB list.
  * Movies use `title`/`release_date`; TV shows use `name`/`first_air_date`.
@@ -69,7 +66,11 @@ data class TmdbDetail(
     val credits: TmdbCredits = TmdbCredits(),
     @SerialName("aggregate_credits") val aggregateCredits: TmdbCredits = TmdbCredits(),
     val recommendations: TmdbPage = TmdbPage(),
+    @SerialName("external_ids") val externalIds: TmdbExternalIds = TmdbExternalIds(),
 ) {
+    /** "tt0338348", or null if TMDB doesn't know it. */
+    val imdbId: String? get() = externalIds.imdbId?.takeIf { it.startsWith("tt") }
+
     /** The official YouTube trailer, if TMDB has one. */
     val trailerKey: String?
         get() = videos.results.filter { it.site == "YouTube" && it.type in setOf("Trailer", "Teaser") }
@@ -135,3 +136,6 @@ data class TmdbCast(
 
 @Serializable
 data class TmdbRole(val character: String? = null)
+
+@Serializable
+data class TmdbExternalIds(@SerialName("imdb_id") val imdbId: String? = null)

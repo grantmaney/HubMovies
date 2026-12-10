@@ -16,10 +16,9 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
-import java.io.File
+import com.grant.freestreaminghub.data.BROWSER_UA
 import java.nio.ByteBuffer
 import javax.swing.SwingUtilities
-import javax.swing.Timer
 import org.jetbrains.skia.Bitmap
 import org.jetbrains.skia.ColorAlphaType
 import org.jetbrains.skia.ColorType
@@ -85,8 +84,6 @@ private class VlcVideoPlayer(private val now: NowPlaying) : VideoPlayer {
     val missingVlc = mp == null
     @Volatile private var released = false
     private val frames = Frames()
-    private val captions: List<Cue> = now.captions?.let(::readSrt).orEmpty()
-    private var shownCues = emptyList<String>()
 
     private var playing = false
     private var ended = false
@@ -99,9 +96,6 @@ private class VlcVideoPlayer(private val now: NowPlaying) : VideoPlayer {
         private set
 
     override var listener: VideoPlayer.Listener? = null
-
-    // Captions follow the film's clock (VLC's own subtitle drawing is off).
-    private val captionClock = Timer(200) { updateCues() }
 
     init {
         if (mp != null) {
@@ -128,9 +122,9 @@ private class VlcVideoPlayer(private val now: NowPlaying) : VideoPlayer {
                 override fun error(mediaPlayer: MediaPlayer) = ui {
                     setPlaying(false)
                     listener?.onState(isBuffering = false, isEnded = false)
+                    listener?.onError("VLC couldn't open the video")
                 }
             })
-            captionClock.start()
             open(now.startMs)
         } else {
             SwingUtilities.invokeLater { listener?.onState(isBuffering = false, isEnded = false) }
@@ -152,6 +146,7 @@ private class VlcVideoPlayer(private val now: NowPlaying) : VideoPlayer {
             add(":network-caching=3000")
             // Some streams' servers only answer requests that name the player's site.
             now.referer?.let { add(":http-referrer=$it") }
+            add(":http-user-agent=$BROWSER_UA")
         }
         mp?.media()?.play(now.url, *options.toTypedArray())
     }
@@ -180,7 +175,6 @@ private class VlcVideoPlayer(private val now: NowPlaying) : VideoPlayer {
     override fun seekTo(positionMs: Long) {
         val mp = mp ?: return
         if (ended) restartAt = positionMs else mp.controls().setTime(positionMs)
-        updateCues()
     }
 
     override fun setSpeed(speed: Float) {
@@ -191,21 +185,10 @@ private class VlcVideoPlayer(private val now: NowPlaying) : VideoPlayer {
     override fun release() {
         if (released) return
         released = true
-        captionClock.stop()
         frame = null
         val mp = mp ?: return
         // Stopping VLC can take a moment; don't hold up the screen.
         Thread { runCatching { mp.controls().stop(); mp.release() } }.apply { isDaemon = true }.start()
-    }
-
-    private fun updateCues() {
-        if (released || captions.isEmpty()) return
-        val t = currentPosition
-        val lines = captions.filter { t >= it.startMs && t < it.endMs }.flatMap { it.lines }
-        if (lines != shownCues) {
-            shownCues = lines
-            listener?.onCues(lines)
-        }
     }
 
     /** Receives VLC's decoded frames (BGRA) and turns each into a Compose picture. */
@@ -246,24 +229,3 @@ private class VlcVideoPlayer(private val now: NowPlaying) : VideoPlayer {
         }
     }
 }
-
-/** One caption: shown from [startMs] until [endMs]. */
-private class Cue(val startMs: Long, val endMs: Long, val lines: List<String>)
-
-/** Reads an .srt file (Captions.localFile has already fixed the Archive's 2-digit milliseconds). */
-private fun readSrt(file: File): List<Cue> = runCatching {
-    val time = Regex("(\\d{1,2}):(\\d{2}):(\\d{2})[,.](\\d{1,3})")
-    fun ms(m: MatchResult): Long {
-        val (h, min, s, frac) = m.destructured
-        return ((h.toLong() * 60 + min.toLong()) * 60 + s.toLong()) * 1000 + frac.padEnd(3, '0').toLong()
-    }
-    file.readText().replace("\r", "").split(Regex("\n\\s*\n")).mapNotNull { block ->
-        val rows = block.trim().lines()
-        val timing = rows.indexOfFirst { "-->" in it }.takeIf { it >= 0 } ?: return@mapNotNull null
-        val stamps = time.findAll(rows[timing]).toList()
-        if (stamps.size < 2) return@mapNotNull null
-        // Strip simple tags (<i>, {\an8}) the TV's player also ignores.
-        val text = rows.drop(timing + 1).map { it.replace(Regex("<[^>]+>|\\{[^}]+\\}"), "").trim() }.filter { it.isNotEmpty() }
-        Cue(ms(stamps[0]), ms(stamps[1]), text).takeIf { text.isNotEmpty() }
-    }
-}.getOrDefault(emptyList())

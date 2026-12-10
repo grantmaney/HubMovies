@@ -28,7 +28,7 @@ A custom Android TV app for my TCL Google TV: one place to browse and search vir
 4. **My services** (set in Settings) personalize the home page and filters, but search always covers everything.
 5. **For you:** a short taste quiz on first launch plus my activity drive recommendations (no paid AI).
 6. **Live sports:** current games as poster-style cards with scores and channels; select one to open the app that's carrying it.
-7. ~~Public-domain classics~~ (removed 2026-12-09). Movies from Grant's stream site play right inside the app (scraper, Play here).
+7. ~~Public-domain classics~~ (removed 2026-12-09). Every movie and episode plays right inside the app: Play finds the title on Grant's stream site at that moment (2026-12-09). Opening streaming services' apps moved to the Jive copy (`C:\Dev\projects\Jive`).
 
 ## Phases
 Each phase ends with something that works, checked on the emulator during development and by Grant on the TV at the end of the phase (a short "TV check" list).
@@ -83,9 +83,16 @@ Each phase ends with something that works, checked on the emulator during develo
 
 ## Status (update after every session)
 - **2026-10-08: split.** This project is now **Hub Movies** (movies & TV only; sports code removed: Sports/Game pages, live streams, Multi-View, betting, teams, feed sync script). Sports continues as Hub Sports in `C:\Dev\projects\FreeStreamingHub`. Not on the TV; local git only; Grant copies `local.properties` in. Entries below are history from before the split.
-- **Current phase:** All phases (1–9) built. 2026-12-07: Sports LIVE's design + a Windows app. 2026-12-09: Classics removed; movie scraper for Grant's stream site (one test title) with a phone trigger. Emulator and PC only; nothing installed on the TV (Grant: not yet).
-- **Next step:** Grant sets up the phone side (run `scripts\setup_phone_trigger.cmd`; iPhone Shortcut + ntfy app, steps below) and reinstalls the Windows app (`scripts\install_desktop.cmd`) to get Play here. Then the full scrape: every movie (and shows: /watch/tv/...) matched by TMDB id, links refreshed on demand since they expire after ~6 h, and a way to get streams.json to the TV
+- **Current phase:** In-app playback for everything (2026-12-09): Play finds the stream on the TV itself (hidden WebView, ~2 s), Netflix-style player. Services/where-to-watch moved to Jive (`C:\Dev\projects\Jive`, a copy of the app from before this change). Emulator and PC only; nothing installed on the TV yet (Grant: next).
+- **Next step:** Grant's TV check (list below). Then: smoothness on the real TV, more subtitle languages if wanted, and the Windows app in a real window.
 - **Done (latest first):**
+  - In-app playback for every title (2026-12-09):
+    - Streams (data/Streams.kt + StreamPage.kt): on Play, a hidden 1-pixel WebView opens the site's player for the title (movies by TMDB id, episodes by TMDB id/season/episode) and catches the player's decrypted list of qualities (4K/1080p/720p/480p HLS) plus timeline thumbnails. Images, fonts and video segments are blocked so it's quick; pop-ups and redirects blocked. The player's address is learned once and reused. Finds are cached 4 h; the title page warms up the Play button's stream in the background. Windows app: same script through Playwright
+    - Player: Finding screen, quality from Settings (drops a level automatically if one fails, then re-finds once), quality badge; hold Left/Right (or the remote's ⏪/⏩) for trick play at 2×–60× with thumbnail previews, OK plays from there, Back cancels; taps skip 10 s; subtitles (Off/English/English CC from OpenSubtitles, no key; timing nudge ±0.25 s); speed 0.75–2×
+    - Shows: Skip intro / Skip recap button (TheIntroDB + IntroDB, free, no key; or skip automatically in Settings); Next episode card at the credits (or 35 s before the end) with a 15 s countdown, OK plays now, Back keeps the credits; plays the next one when the video ends. Episodes play from the episode list, with progress bars
+    - Title page: Play / Resume (X min left) / Play S1 E2 (next or last started episode), Start over, Remove from Continue watching. Home: Continue watching (films part-way, shows you're in), Top picks from what you watch, Trending, Popular and Top rated rows
+    - Removed (to Jive): where to watch, My services, service filters/badges, availability API, scraped streams.json
+    - Checked on the emulator: The Polar Express (find ~2–3 s, 1080p, captions, panel, 60× trick play, resume from Home); Game of Thrones S1E1 → Skip intro → credits → Next episode countdown → S1E2 auto-played. Windows app off-screen: Polar Express found and played, held Right → trick play
   - Movie scraper + phone trigger (2026-12-09):
     - Classics removed (73e76d4): Home row, Classics page, film pages, Internet Archive code, tour step, credits, auto-play next. The player stays (ui/player) and plays any link from its route (key, title, url, referer); Continue watching shows in-app progress saved under movie-/tv- keys
     - Scraper (e12acbc): `scripts/movie_scraper.py [titles...]` (default: The Polar Express). The site (STREAM_FEED_URL) is TMDB-based: search /search?q=, title pages /movies/<tmdb id>-<slug>, player /watch/movie/<tmdb id> embeds a third-party player whose HLS playlist (1080p, fMP4 segments) the headless browser catches. The playlist needs a Referer of the player's site (403 without); segments don't. Links carry an expiry ~6 h out. Output: movie_streams.json (repo root) + %APPDATA%\HubMovies\streams.json (Windows app). Log: movie_scrape.log (titles/counts only). Polar Express: found in 7 s
@@ -131,36 +138,24 @@ Each phase ends with something that works, checked on the emulator during develo
   - Redesign (ee5c64d, 948cffe): Manrope font, Hub palette, immersive Home with hero
   - Phases 3–7: where to watch, My Services, Browse filters, exact Play links (needs key), Classics player, watchlist and recommendations
 - **TV check list (Grant, when the TV is free):**
-  - Betting: Top picks row and a game's Lines & picks; do the picks feel useful? During a live game, do the lines move?
-  - Display size: is Standard (new default, 86%) right on the TV? Settings → Display & playback → Display size (Compact / Standard / Large = old size)
-  - During a live game: Sports page "Live now" row, scores updating within ~15 s, game page diamond/field matching the broadcast, game marked Final right after it ends
-  - Install the release build (`./gradlew installRelease` with ANDROID_SERIAL set to the TV)
-  - The new "hub" banner in the Google TV apps row; pin it to the front if you like
-  - Play opens your installed apps (Netflix, Hulu, ...); Continue returns there
-  - A classic film: controls, captions, smoothness on the real TV
-  - Sports: opening a game's app (ESPN, YouTube TV, ...); scores updating during a live game; follow a team
-  - UI sounds: volume/feel on the TV speakers (Settings → Playback & sounds to turn off)
-  - Settings → My services → Detect from this TV (services were reset by the earlier reinstall)
-  - Multi-View with 4 streams: do all 4 play smoothly (the TV has a limited number of video decoders)? Does sound switch cleanly as you move? Do boxes stay full-size when a stream changes quality (the emulator drew one box small after a quality drop)?
-- **Phone setup (Grant):** open phone_trigger_topic.txt in the repo root yourself (it's the secret; don't paste it anywhere public). iPhone Shortcuts: new Shortcut with "Get Contents of URL", URL https://ntfy.sh/<topic>, Method POST, Request Body: Text "scrape" (or "scrape: Title 1, Title 2"). ntfy app: subscribe to <topic>-done for the result. Works while the PC is awake (it sleeps after 20 idle min)
-- **Optional keys (app works without them):**
-  - STREAMING_API_KEY (+ STREAMING_API_SOURCE=rapidapi if from RapidAPI) for exact movie/episode Play links
-  - STREAM_FEED_URL: the stream site's home page (https://), read only by scripts/movie_scraper.py (not built into the app)
+  - Install (`./gradlew installRelease` with ANDROID_SERIAL set to the TV); first Play of the session takes longest (the app learns the player's address)
+  - Press Play on a movie and an episode: how long until the picture? Smooth at 1080p? Try 4K in Settings → Playback → Quality
+  - Hold ▶ on the remote's ring: trick play starts and speeds up (2×→60×); thumbnails follow; OK plays from there. Short presses skip 10 s
+  - Subtitles: Down → Subtitles → English; in sync? (Timing Earlier/Later if not)
+  - A show: Skip intro button, Next episode card + 15 s countdown, Back to watch the credits
+  - Continue watching after leaving mid-film and mid-show
+  - UI sounds and the "hub" banner in the Google TV apps row
+- **Optional keys:**
+  - STREAM_FEED_URL: the stream site's home page (https://); needed for Play (built into the app as STREAM_SITE_URL; never printed)
 - **Open issues:**
+  - The stream site can change its player; if Play stops finding streams, the hook in StreamPage.kt (JSON.parse catch) or the player address learning in Streams.kt needs a look. Links expire ~6 h (finds are cached 4 h)
+  - Holding a key can't be simulated on the emulator (adb sends separate taps); trick play was checked with the ⏩ media key there and a real hold in the Windows app
+  - Subtitles are English only (OpenSubtitles' keyless REST API); some titles have none ("none found")
+  - The movie scraper + phone trigger (scripts/) are no longer used by the app; kept for now
   - Windows app sound (2026-12-09): Grant heard none from The Polar Express. VLC was playing stereo AAC at volume 100 to Windows' default device; Windows has saved per-app output-device entries for javaw.exe (a Bluetooth device, an NVIDIA/monitor output), so check Volume mixer for "OpenJDK Platform binary". Player fixes 25dad0d (window switch no longer pauses or loses focus; Esc leaves)
-  - Scraped links expire ~6 h after a scrape; Play here disappears once they do (press the phone Shortcut again). The TV app doesn't get streams.json yet (PC only)
-  - A phone press while the PC sleeps waits until it wakes (no wake task, by choice: no schedules)
   - The scraper picks the search result whose address matches the title exactly (so "The Polar Express", not "The Polar Express 2"); titles with unusual punctuation may fall back to the first result (logged)
   - Claude's test runs can read local.properties since 2026-12-09 (Grant allowed it) but never print values
   - Windows app: not yet run in a real window by Grant (off-screen checks only; Esc/back and the mouse back button can't be tested off-screen). A 2026-12-07 test run pressed Play and opened paramountplus.com in Grant's browser; test runs now print links instead
-  - Windows app: Netflix/Hulu/etc. websites may ask you to sign in; website search pages are only used for services where the address format is known
-  - Pick sources are public web pages (CBS, Covers); if a site changes its layout, that source disappears until its parser is updated (BettingParserTest shows which). Action Network's public-betting % is paywalled, so bettor % comes from Covers contest players. NBA picks are thin in preseason
-  - The feed's live MLB stream answered HTTP 403 (its server refused the request) in Multi-View on 2026-10-07; the single-stream player makes the same request, so it likely fails there too (not tested)
-  - Continue watching for streaming apps can't know exact minutes (those apps keep progress privately); it remembers service + episode
-  - Classic posters for progress saved before 2026-10-06 show film stills (re-watching fixes them)
-  - ESPN's API is public but undocumented; if a field changes, that part of the game page just disappears (parsing is defensive)
-  - Live game situations (diamond/field) were tested with sample data on the emulator; check them during a real live game
-  - Prime Video lands on its profile picker (no deep link on TV); Peacock deep link untested
   - Emulator clock drifts after the PC sleeps, which breaks HTTPS ("Chain validation failed"); restart the emulator
   - Claude's Bash commands can't name the token file (settings.json protection rules); pre-commit secret check lists staged files
   - Kotlin 2.2.10 caps library versions (Coil 3.3.0, serialization 1.9.0)

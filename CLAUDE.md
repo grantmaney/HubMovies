@@ -6,7 +6,7 @@ A personal Android TV app: browse and search virtually every movie and show, see
 - Folder `C:\Dev\projects\HubMovies`, applicationId `com.grant.hubmovies` (Kotlin package/namespace still `com.grant.freestreaminghub`), app name "Hub Movies".
 - GitHub: private repo grantmaney/HubMovies (created 2026-10-09). Commit and push as usual.
 - Not installed on the TV: test on the emulator only, until Grant says otherwise.
-- `local.properties` must be copied in by Grant (needs `TMDB_READ_TOKEN`; optional `STREAMING_API_KEY`/`STREAMING_API_SOURCE`; `STREAM_FEED_URL` is the stream site the scraper reads, never print it or write it into committed files). Until then, build with `ANDROID_HOME=C:\Dev\Android\Sdk` set.
+- `local.properties` must be copied in by Grant (needs `TMDB_READ_TOKEN`; and `STREAM_FEED_URL`, the stream site Play finds videos on, built in as `BuildConfig.STREAM_SITE_URL`: never print it or write it into committed files). Until then, build with `ANDROID_HOME=C:\Dev\Android\Sdk` set.
 
 The full plan, phases, and current Status are in the plan file:
 @tv-app-plan.md
@@ -44,7 +44,8 @@ Read the Status section before starting any work, and update it at the end of ev
 - **Windows app** (`desktop/`, since 2026-12-07; built like Sports LIVE's): compiles the TV app's screens and data code, with Windows versions of the platform files listed in `desktop/build.gradle.kts` (`platformFiles`). Keep shared code free of Android APIs (no Context, Intent, `android.*`); put platform needs behind those files.
   - Check it off-screen with `./gradlew :desktop:snapshot -Pscript="wait 10; shot home; ..."` (screenshots in `desktop/build/snapshots`; silent; links are printed, not opened). Esc/Back doesn't work in snapshot runs.
   - Install/update for Grant: he runs `scripts\install_desktop.cmd` (Claude's run of it was blocked by the permission check). `desktop/build/` holds a generated BuildConfig with the keys: never open it.
-- **Movie scraper** (since 2026-12-09): `scripts/movie_scraper.py [titles]` (Playwright, headless) writes movie_streams.json + `%APPDATA%\HubMovies\streams.json`, which the app's title pages read for "Play here". `scripts/movie_phone_trigger.py` runs it when the phone posts to the ntfy topic in phone_trigger_topic.txt (never print the topic). Python: `C:\Users\maney\AppData\Local\Python\bin\python.exe`. When printing anything about the site, blank out its address and name.
+- **In-app playback** (since 2026-12-09): every title plays in the app. `data/Streams.kt` finds the stream at Play time through `data/StreamPage.kt` (a hidden WebView on the TV; Python Playwright in the Windows app). Subtitles: OpenSubtitles (no key); intro/credits times: TheIntroDB + IntroDB (no key). Opening streaming services' apps lives in the **Jive** copy (`C:\Dev\projects\Jive`), not here.
+- **Movie scraper** (2026-12-09, no longer used by the app): `scripts/movie_scraper.py [titles]` (Playwright, headless) writes movie_streams.json. `scripts/movie_phone_trigger.py` runs it when the phone posts to the ntfy topic in phone_trigger_topic.txt (never print the topic). Python: `C:\Users\maney\AppData\Local\Python\bin\python.exe`. When printing anything about the site, blank out its address and name.
 - AGP 9 template: Kotlin support is built in. There is no `kotlin.android` plugin, so don't add one.
 - `compileSdk`/`targetSdk` 37, `minSdk` 28. Kotlin DSL build files with a version catalog.
 - Some tv-material components need `@OptIn(ExperimentalTvMaterial3Api::class)`.
