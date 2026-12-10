@@ -146,6 +146,7 @@ Each phase ends with something that works, checked on the emulator during develo
   - STREAMING_API_KEY (+ STREAMING_API_SOURCE=rapidapi if from RapidAPI) for exact movie/episode Play links
   - STREAM_FEED_URL: the stream site's home page (https://), read only by scripts/movie_scraper.py (not built into the app)
 - **Open issues:**
+  - Windows app sound (2026-12-09): Grant heard none from The Polar Express. VLC was playing stereo AAC at volume 100 to Windows' default device; Windows has saved per-app output-device entries for javaw.exe (a Bluetooth device, an NVIDIA/monitor output), so check Volume mixer for "OpenJDK Platform binary". Player fixes 25dad0d (window switch no longer pauses or loses focus; Esc leaves)
   - Scraped links expire ~6 h after a scrape; Play here disappears once they do (press the phone Shortcut again). The TV app doesn't get streams.json yet (PC only)
   - A phone press while the PC sleeps waits until it wakes (no wake task, by choice: no schedules)
   - The scraper picks the search result whose address matches the title exactly (so "The Polar Express", not "The Polar Express 2"); titles with unusual punctuation may fall back to the first result (logged)
