@@ -42,7 +42,7 @@ internal data class TourStep(val title: String, val lines: List<String>)
  * Keep it short: no obvious explanations.
  */
 internal val TourSteps = listOf(
-    TourStep("Welcome to Hub Movies", listOf(
+    TourStep("Welcome to Reaper", listOf(
         "Every movie and show, playing right here.",
     )),
     TourStep("Getting around", listOf(

@@ -28,7 +28,7 @@ object Updates {
         data object Idle : State
         data class Available(val info: UpdateInfo) : State
         data class Downloading(val info: UpdateInfo, val percent: Int) : State
-        /** Android needs "install unknown apps" turned on for Hub Movies first. */
+        /** Android needs "install unknown apps" turned on for Reaper first. */
         data class NeedsPermission(val info: UpdateInfo) : State
         /** Handed to Android's installer; its confirm screen is up. */
         data class Installing(val info: UpdateInfo) : State
@@ -103,7 +103,7 @@ object Updates {
         }
     }
 
-    /** It must really be Hub Movies and the version promised (else it's a bad download). */
+    /** It must really be Reaper and the version promised (else it's a bad download). */
     private fun checkDownloaded(file: File, info: UpdateInfo) {
         val code = AppInstaller.archiveVersionCode(file) ?: throw IOException("the download isn't a working app file")
         if (code < info.versionCode) throw IOException("the download is an older version")

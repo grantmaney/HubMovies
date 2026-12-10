@@ -1,6 +1,6 @@
 import java.util.Properties
 
-// Hub Movies for Windows (Compose for Desktop), built the same way as Sports LIVE's Windows app.
+// Reaper for Windows (Compose for Desktop), built the same way as Sports LIVE's Windows app.
 // It compiles the TV app's own screens and data code from app/src/main/java (copied in by
 // sharedSources below), plus:
 //  - src/main/kotlin: the desktop versions of the few platform files listed in platformFiles
@@ -122,7 +122,7 @@ compose.desktop {
     application {
         mainClass = "com.grant.freestreaminghub.MainKt"
         nativeDistributions {
-            packageName = "Hub Movies"
+            packageName = "Reaper"
             packageVersion = "1.0.0"
         }
     }

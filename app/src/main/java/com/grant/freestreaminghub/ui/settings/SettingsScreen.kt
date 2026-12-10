@@ -190,7 +190,7 @@ private fun About(onShowTour: () -> Unit) {
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         Text("About", style = MaterialTheme.typography.headlineSmall)
-        Text("Hub Movies · version ${BuildConfig.VERSION_NAME}", style = MaterialTheme.typography.titleSmall, color = Hub.TextDim)
+        Text("Reaper · version ${BuildConfig.VERSION_NAME}", style = MaterialTheme.typography.titleSmall, color = Hub.TextDim)
         Spacer(Modifier.height(6.dp))
         listOf(
             "Movie and TV data from TMDB (themoviedb.org). This product uses the TMDB API but is not endorsed or certified by TMDB.",

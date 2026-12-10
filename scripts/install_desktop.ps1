@@ -1,8 +1,8 @@
-# Installs Hub Movies for Windows (the desktop app in desktop/) for this user
+# Installs Reaper for Windows (the desktop app in desktop/) for this user
 # (the same steps as Sports LIVE's install script):
 #   1. builds it into one .jar (./gradlew :desktop:packageUberJarForCurrentOS)
 #   2. copies it and its icon to %LOCALAPPDATA%\HubMovies
-#   3. adds "Hub Movies" shortcuts to the Start menu and the desktop
+#   3. adds "Reaper" shortcuts to the Start menu and the desktop
 # It runs on Android Studio's bundled Java and plays Classics through the installed VLC.
 # The .jar holds the TMDB key from local.properties (like the TV's app file): keep it on this PC.
 # Run it again after changes to update the installed copy. Run: scripts\install_desktop.cmd
@@ -20,7 +20,7 @@ try {
 
 $dest = Join-Path $env:LOCALAPPDATA "HubMovies"
 New-Item -ItemType Directory -Force $dest | Out-Null
-Copy-Item (Join-Path $root "desktop\build\compose\jars\Hub Movies-windows-x64-1.0.0.jar") (Join-Path $dest "HubMovies.jar") -Force
+Copy-Item (Join-Path $root "desktop\build\compose\jars\Reaper-windows-x64-1.0.0.jar") (Join-Path $dest "HubMovies.jar") -Force
 
 # Windows shortcuts want an .ico; make one from the TV app's launcher icon.
 $ico = Join-Path $dest "HubMovies.ico"
@@ -40,9 +40,13 @@ $w.Write($bytes)
 $w.Close(); $png.Dispose(); $bmp.Dispose()
 
 $shell = New-Object -ComObject WScript.Shell
+# The app was called Hub Movies until 2026-12-10: remove those shortcuts.
+foreach ($old in @((Join-Path ([Environment]::GetFolderPath("Programs")) "Hub Movies.lnk"), (Join-Path ([Environment]::GetFolderPath("Desktop")) "Hub Movies.lnk"))) {
+    if (Test-Path $old) { Remove-Item $old }
+}
 $places = @(
-    (Join-Path ([Environment]::GetFolderPath("Programs")) "Hub Movies.lnk"),
-    (Join-Path ([Environment]::GetFolderPath("Desktop")) "Hub Movies.lnk")
+    (Join-Path ([Environment]::GetFolderPath("Programs")) "Reaper.lnk"),
+    (Join-Path ([Environment]::GetFolderPath("Desktop")) "Reaper.lnk")
 )
 foreach ($lnk in $places) {
     $s = $shell.CreateShortcut($lnk)
@@ -51,7 +55,7 @@ foreach ($lnk in $places) {
     $s.Arguments = "--enable-native-access=ALL-UNNAMED -jar `"$dest\HubMovies.jar`""
     $s.WorkingDirectory = $dest
     $s.IconLocation = $ico
-    $s.Description = "Hub Movies: every movie and show, and where to watch it"
+    $s.Description = "Reaper: every movie and show"
     $s.Save()
 }
 "Installed to $dest; shortcuts in the Start menu and on the desktop."

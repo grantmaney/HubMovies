@@ -1,5 +1,5 @@
 r"""
-Puts a new version of Hub Movies online for TVs that got it with Downloader (like Sports LIVE's):
+Puts a new version of Reaper online for TVs that got it with Downloader (like Sports LIVE's):
 a secret gist holds the app file (HubMovies.apk, whose raw link never changes: the Downloader
 code points at it) and hubmovies_update.json (the app checks it each time it opens, data/Updates.kt).
 
@@ -66,10 +66,10 @@ def setup(token: str) -> None:
         print("release gist already set up (scripts/release_gist.txt)")
         return
     g = api(token, "POST", "https://api.github.com/gists", {
-        "description": "Hub Movies app download",
+        "description": "Reaper app download",
         "public": False,
         "files": {
-            "README.txt": {"content": "Hub Movies for Android TV / Google TV. Install with the Downloader app.\n"},
+            "README.txt": {"content": "Reaper for Android TV / Google TV. Install with the Downloader app.\n"},
             INFO_FILE: {"content": json.dumps({"versionCode": 0, "versionName": "", "apk": "", "notes": ""}, indent=2)},
         },
     })
@@ -96,7 +96,7 @@ def push_apk(token: str, gist_id: str, owner: str, apk: Path) -> None:
         run("clone", "--depth", "1", f"https://gist.github.com/{gist_id}.git", str(repo))
         shutil.copyfile(apk, repo / APK_NAME)
         subprocess.run(["git", "add", APK_NAME], cwd=repo, check=True)
-        subprocess.run(["git", "-c", "user.name=Hub Movies", "-c", "user.email=release@localhost", "commit", "-q", "-m", "Hub Movies app"], cwd=repo, check=True)
+        subprocess.run(["git", "-c", "user.name=Reaper", "-c", "user.email=release@localhost", "commit", "-q", "-m", "Reaper app"], cwd=repo, check=True)
         try:
             run("push", "-q", "origin", "HEAD", cwd=repo)
         except RuntimeError:
@@ -116,7 +116,7 @@ def main() -> int:
     a = ap.parse_args()
     token = gist_token()
     if not token:
-        print("GIST_TOKEN missing from local.properties (Hub Movies' or Sports LIVE's)")
+        print("GIST_TOKEN missing from local.properties (Reaper's or Sports LIVE's)")
         return 1
     if a.setup:
         setup(token)

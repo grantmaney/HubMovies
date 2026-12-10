@@ -54,41 +54,40 @@ fun HubBackground(modifier: Modifier = Modifier, content: @Composable BoxScope.(
     }
 }
 
-/**
- * The Hub Movies logo, Sports LIVE's sibling: the play mark (amber dot where Sports LIVE has its
- * red live dot) and "Hub Movies" in bold white. No colored tag: white "Hub" next to an orange
- * pill would look like another site's logo.
- */
+/** The Reaper logo: the scythe and "Reaper" in the display face (as on the TV banner). */
 @Composable
 fun Wordmark(modifier: Modifier = Modifier) {
     Row(modifier, verticalAlignment = Alignment.CenterVertically) {
-        LogoMark(Modifier.size(26.dp))
-        Spacer(Modifier.width(10.dp))
-        Text(
-            "Hub Movies",
-            style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.ExtraBold, letterSpacing = (-0.5).sp),
-            color = Hub.Text,
-        )
+        LogoMark(Modifier.size(30.dp))
+        Spacer(Modifier.width(6.dp))
+        Text("Reaper", style = com.grant.freestreaminghub.ui.theme.Display.section, color = Hub.Text)
     }
 }
 
-/** The logo's mark (as in the app icon, scripts/make_logo.py): a play triangle with an amber dot at its top right. */
+/**
+ * The logo's mark, as in the app icon (scripts/make_logo.py, same 100-unit grid): a scythe with a
+ * gently curved white handle and grip, and an amber crescent blade.
+ */
 @Composable
-fun LogoMark(modifier: Modifier = Modifier, color: Color = Hub.Text, dot: Color = Hub.Violet) {
+fun LogoMark(modifier: Modifier = Modifier, color: Color = Hub.Text, blade: Color = Hub.Violet) {
     Canvas(modifier) {
-        val s = size.width
-        val h = s * 0.62f
-        val cx = s * 0.47f
-        val cy = s * 0.55f
-        val path = androidx.compose.ui.graphics.Path().apply {
-            moveTo(cx - h * 0.40f, cy - h / 2)
-            lineTo(cx - h * 0.40f, cy + h / 2)
-            lineTo(cx + h * 0.48f, cy)
+        val u = size.width / 100f
+        val round = androidx.compose.ui.graphics.StrokeCap.Round
+        val handle = androidx.compose.ui.graphics.Path().apply {
+            moveTo(70 * u, 6 * u); quadraticTo(46 * u, 52 * u, 54 * u, 96 * u)
+        }
+        drawPath(handle, color, style = androidx.compose.ui.graphics.drawscope.Stroke(width = 10 * u, cap = round))
+        val grip = androidx.compose.ui.graphics.Path().apply {
+            moveTo(55 * u, 58 * u); quadraticTo(62 * u, 57 * u, 70 * u, 60 * u)
+        }
+        drawPath(grip, color, style = androidx.compose.ui.graphics.drawscope.Stroke(width = 8 * u, cap = round))
+        val edge = androidx.compose.ui.graphics.Path().apply {
+            moveTo(72 * u, 8 * u)
+            quadraticTo(22 * u, -10 * u, 2 * u, 64 * u)
+            quadraticTo(18 * u, 18 * u, 68 * u, 22 * u)
             close()
         }
-        drawPath(path, color)
-        drawPath(path, color, style = androidx.compose.ui.graphics.drawscope.Stroke(width = h * 0.12f, join = androidx.compose.ui.graphics.StrokeJoin.Round))
-        drawCircle(dot, s * 0.11f, Offset(s * 0.80f, s * 0.20f))
+        drawPath(edge, blade)
     }
 }
 

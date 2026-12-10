@@ -15,7 +15,7 @@ import java.io.File
  * Installs a downloaded update with Android's PackageInstaller: the file goes into an install
  * session, and Android shows its own "Do you want to update this app?" screen. Needs
  * REQUEST_INSTALL_PACKAGES in the manifest plus the user turning on "Install unknown apps" for
- * Hub Movies once (Android 8+ asks per app). Desktop has its own file with updates off.
+ * Reaper once (Android 8+ asks per app). Desktop has its own file with updates off.
  */
 object AppInstaller {
     const val supported = true
@@ -81,7 +81,7 @@ class InstallResultReceiver : BroadcastReceiver() {
             PackageInstaller.STATUS_SUCCESS -> Unit // the app restarts as the new version
             PackageInstaller.STATUS_FAILURE_ABORTED -> Updates.installFailed("The update was cancelled.")
             PackageInstaller.STATUS_FAILURE_CONFLICT, PackageInstaller.STATUS_FAILURE_INCOMPATIBLE ->
-                Updates.installFailed("This TV's copy can't be updated in place (different signing key). Uninstall Hub Movies and install it again with Downloader.")
+                Updates.installFailed("This TV's copy can't be updated in place (different signing key). Uninstall Reaper and install it again with Downloader.")
             else -> Updates.installFailed(intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE) ?: "The update didn't install.")
         }
     }

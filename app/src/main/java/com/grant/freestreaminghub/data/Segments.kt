@@ -72,7 +72,7 @@ object Segments {
     }
 
     private fun get(url: String): JsonObject? {
-        val req = Request.Builder().url(url).header("User-Agent", "HubMovies/1.0").header("Accept", "application/json").build()
+        val req = Request.Builder().url(url).header("User-Agent", "Reaper/1.0").header("Accept", "application/json").build()
         return http.newCall(req).execute().use { r ->
             if (!r.isSuccessful) null else runCatching { json.parseToJsonElement(r.body.string()) as? JsonObject }.getOrNull()
         }

@@ -1,4 +1,6 @@
-# Hub Movies: instructions for Claude
+# Reaper (formerly Hub Movies): instructions for Claude
+
+**Renamed to "Reaper" on 2026-12-10** (app name, logo: a scythe, scripts/make_logo.py + LogoMark). The folder, GitHub repo (HubMovies), applicationId, %APPDATA%\HubMovies data folder and the Downloader file HubMovies.apk keep the old name on purpose (changing them would break updates or lose data).
 
 A personal Android TV app: browse and search virtually every movie and show, see everywhere each one is available, and press Play to open it in the right streaming app. Also recommendations from what Grant watches, a watchlist, and movies from Grant's stream site that play in-app (found by a scraper the phone can start). It's a learning project.
 

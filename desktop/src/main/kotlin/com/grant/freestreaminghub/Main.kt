@@ -37,7 +37,7 @@ import java.awt.event.MouseAdapter
 import java.awt.event.MouseEvent
 
 /**
- * Hub Movies for Windows: the TV app's screens in a window (built like Sports LIVE for Windows).
+ * Reaper for Windows: the TV app's screens in a window (built like Sports LIVE for Windows).
  * The TV lays its 1080p screen out as 960x540 "dp"; the window does the same at any size, so
  * everything looks just like the TV.
  *
@@ -52,7 +52,7 @@ fun main() {
         val icon = remember { javaClass.getResourceAsStream("/mipmap-xxxhdpi/ic_launcher.png")?.use { BitmapPainter(org.jetbrains.skia.Image.makeFromEncoded(it.readBytes()).toComposeImageBitmap()) } }
         Window(
             onCloseRequest = ::exitApplication,
-            title = "Hub Movies",
+            title = "Reaper",
             icon = icon,
             state = state,
             onPreviewKeyEvent = { e ->

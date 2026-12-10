@@ -138,7 +138,7 @@ data class SyncFit(val offsetMs: Long, val scale: Double, val confidence: Double
  * ffsubsync. Speech is where the voice band is loud *and* its loudness jumps around the way
  * syllables do (music and engine noise are loud but steady). Every shift up to ±20 s in 50 ms
  * steps is tried, at the usual frame rates, and the one where cues land on speech most wins.
- * Tuned on real films (Hub Movies' SyncCheck): matches stay within ~0.2 s, and another title's
+ * Tuned on real films (SyncCheck): matches stay within ~0.2 s, and another title's
  * subtitles never pass.
  */
 object SubtitleSync {

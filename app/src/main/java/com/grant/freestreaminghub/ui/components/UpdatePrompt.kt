@@ -76,7 +76,7 @@ private fun UpdatePrompt(state: Updates.State, onInstall: (UpdateInfo) -> Unit) 
         is Updates.State.Available -> Prompt(
             "Update ready",
             listOfNotNull(
-                "Hub Movies ${state.info.versionName} is ready to install. It takes about a minute.",
+                "Reaper ${state.info.versionName} is ready to install. It takes about a minute.",
                 state.info.notes.takeIf { it.isNotBlank() }?.let { "What's new: $it" },
                 "On the next screen Android starts on Cancel: press Left to Update, then OK.",
             ),
@@ -94,8 +94,8 @@ private fun UpdatePrompt(state: Updates.State, onInstall: (UpdateInfo) -> Unit) 
         is Updates.State.NeedsPermission -> Prompt(
             "One-time setting",
             listOf(
-                "To update itself, Hub Movies needs permission to install apps.",
-                "On the screen that opened, press OK to turn on Hub Movies, then press Back. The update starts by itself.",
+                "To update itself, Reaper needs permission to install apps.",
+                "On the screen that opened, press OK to turn on Reaper, then press Back. The update starts by itself.",
             ),
             listOf(PromptButton("Open the setting", primary = true) { AppInstaller.openPermissionSettings() }, PromptButton("Later") { Updates.later(state.info) }),
             onBack = { Updates.later(state.info) },
@@ -103,7 +103,7 @@ private fun UpdatePrompt(state: Updates.State, onInstall: (UpdateInfo) -> Unit) 
         )
         is Updates.State.Installing -> Prompt(
             "Installing…",
-            listOf("On Android's screen, press Left to Update, then OK. Hub Movies closes; open it again for the new version."),
+            listOf("On Android's screen, press Left to Update, then OK. Reaper closes; open it again for the new version."),
             listOf(PromptButton("Try again", primary = true) { onInstall(state.info) }, PromptButton("Later") { Updates.later(state.info) }),
             onBack = { Updates.later(state.info) },
             key = "installing",

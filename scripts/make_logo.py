@@ -1,9 +1,9 @@
 """
-Draws Hub Movies' app icon and TV banner (original art, made here). Run: python scripts/make_logo.py
+Draws Reaper's app icon and TV banner (original art, made here). Run: python scripts/make_logo.py
 
-Sports LIVE's sibling (its scripts/make_logo.py): the same white play button on graphite, with
-an amber dot where Sports LIVE has its red "on air" dot, and "Hub Movies" in plain white (no
-colored tag: white "Hub" + an orange pill would look like another site's logo).
+The mark is a scythe (white curved handle with a grip, amber crescent blade) on the app's graphite;
+the banner adds "Reaper" in Instrument Serif, the app's display face. The in-app LogoMark
+(ui/components/HubUi.kt) draws the same shapes.
 Writes:
   app/src/main/res/mipmap-*/ic_launcher.png    48-192 px (the TV's app list and the PC window)
   app/src/main/res/drawable-xhdpi/tv_banner.png 640x360 (the Google TV apps row)
@@ -14,7 +14,7 @@ from PIL import Image, ImageDraw, ImageFont
 
 ROOT = Path(__file__).resolve().parent.parent
 RES = ROOT / "app/src/main/res"
-FONT = RES / "font/manrope.ttf"
+SERIF = RES / "font/instrument_serif.ttf"
 
 INK = (11, 14, 19)
 SURFACE = (26, 31, 43)
@@ -23,22 +23,28 @@ AMBER = (242, 179, 61)
 S = 4  # supersampling
 
 
-def mark(img, x, y, size):
-    """The mark in a [size] square at (x, y): a soft-cornered play button and an amber dot."""
-    d = ImageDraw.Draw(img)
-    h = size * 0.62
-    cx, cy = x + size * 0.47, y + size * 0.55
-    tri = Image.new("L", img.size, 0)
-    td = ImageDraw.Draw(tri)
-    pts = [(cx - h * 0.40, cy - h / 2), (cx - h * 0.40, cy + h / 2), (cx + h * 0.48, cy)]
-    td.polygon(pts, fill=255)
-    td.line(pts + [pts[0]], fill=255, width=int(h * 0.16), joint="curve")
+def qb(p0, c, p1, n=160):
+    """Points along a quadratic curve."""
+    return [((1 - t) ** 2 * p0[0] + 2 * (1 - t) * t * c[0] + t * t * p1[0],
+             (1 - t) ** 2 * p0[1] + 2 * (1 - t) * t * c[1] + t * t * p1[1]) for t in (k / n for k in range(n + 1))]
+
+
+def stamp(d, pts, w, fill):
+    """A round-ended stroke along [pts] (smooth at any curve)."""
+    r = w / 2
     for p in pts:
-        r = h * 0.08
-        td.ellipse([p[0] - r, p[1] - r, p[0] + r, p[1] + r], fill=255)
-    img.paste(TEXT + (255,) if img.mode == "RGBA" else TEXT, (0, 0), tri)
-    dx, dy, r = x + size * 0.80, y + size * 0.20, size * 0.11
-    d.ellipse([dx - r, dy - r, dx + r, dy + r], fill=AMBER)
+        d.ellipse([p[0] - r, p[1] - r, p[0] + r, p[1] + r], fill=fill)
+
+
+def mark(img, x, y, size):
+    """The scythe in a [size] square at (x, y), on a 100-unit grid (LogoMark in HubUi.kt matches):
+    a white, gently curved handle with a grip, and an amber crescent blade."""
+    d = ImageDraw.Draw(img)
+    u = size / 100
+    P = lambda a, b: (x + a * u, y + b * u)
+    stamp(d, qb(P(70, 6), P(46, 52), P(54, 96)), 10 * u, TEXT)
+    stamp(d, qb(P(55, 58), P(62, 57), P(70, 60), 30), 8 * u, TEXT)
+    d.polygon(qb(P(72, 8), P(22, -10), P(2, 64)) + qb(P(2, 64), P(18, 18), P(68, 22)), fill=AMBER)
 
 
 def background(w, h, radius=0):
@@ -59,32 +65,23 @@ def icon(px):
     n = px * S
     img = background(n, n, radius=int(n * 0.22))
     m = n * 0.66
-    mark(img, (n - m) / 2, (n - m) / 2, m)
+    mark(img, (n - m) / 2, (n - m) / 2 - n * 0.01, m)
     return img.resize((px, px), Image.LANCZOS)
-
-
-def font(weight, size):
-    f = ImageFont.truetype(str(FONT), size)
-    try:
-        f.set_variation_by_axes([weight])
-    except Exception:
-        pass
-    return f
 
 
 def banner():
     w, h = 640 * S, 360 * S
     img = background(w, h)
     d = ImageDraw.Draw(img)
-    m = h * 0.36
-    word = font(800, int(h * 0.17))
-    text = "Hub Movies"
+    m = h * 0.44
+    word = ImageFont.truetype(str(SERIF), int(h * 0.30))
+    text = "Reaper"
     ww = d.textlength(text, font=word)
-    gap = h * 0.07
+    gap = -m * 0.02  # the scythe's box has room on its right; pull the word in a little
     x = (w - (m + gap + ww)) / 2
     mark(img, x, (h - m) / 2, m)
     # Center the word's cap height on the banner's middle.
-    top, bottom = word.getbbox("H")[1], word.getbbox("H")[3]
+    top, bottom = word.getbbox("R")[1], word.getbbox("R")[3]
     d.text((x + m + gap, h / 2 - (top + bottom) / 2), text, font=word, fill=TEXT)
     return img.convert("RGB").resize((640, 360), Image.LANCZOS)
 
