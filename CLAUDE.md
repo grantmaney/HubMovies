@@ -64,9 +64,7 @@ Read the Status section before starting any work, and update it at the end of ev
     `ANDROID_AVD_HOME='C:\Dev\android-user\avd' ANDROID_USER_HOME='C:\Dev\android-user' emulator.exe -avd hub_tv34 -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -no-snapshot-save`
   - `ANDROID_AVD_HOME` is required; without it the emulator looks under the user profile.
   - Acceleration comes from the Android Emulator hypervisor driver (AEHD), installed 2026-10-05.
-- **Grant's TV** (`192.168.1.66`, wireless debugging) is for Grant's use. Only install on it:
-  - when Grant asks, or
-  - for an end-of-phase TV check, after telling Grant it's coming.
+- **Grant's TV** (`192.168.1.66`, wireless debugging): since 2026-12-10, install the release build there after every finished, committed change, without asking (Grant: "stop asking me"). Don't send key presses to it beyond a launch check (it may be in use or in ambient mode).
   - If `adb devices` doesn't show it, try `adb mdns services` to find the current IP:port, then `adb connect`. If that fails, ask Grant for the IP:port shown on the TV.
 - The emulator can't judge real performance (the PC is much faster than the TV) and doesn't have Grant's streaming apps signed in. Put those checks on the TV check list.
 
