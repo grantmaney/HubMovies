@@ -20,6 +20,16 @@ interface VideoPlayer {
     fun setSpeed(speed: Float)
     fun release()
 
+    /**
+     * Lip sync for a soundbar or receiver: [com.grant.freestreaminghub.data.SOUND_SYNC_AUTO]
+     * lets the device's own video hardware keep them together; 0 or more holds the picture back
+     * that many ms (the sound comes out of the speakers late).
+     */
+    fun setSoundSync(ms: Int)
+
+    /** The sound so far, for lining subtitles up with voices; null where the player can't share it. */
+    val speech: com.grant.freestreaminghub.data.SpeechTrack?
+
     /** Hears what changes (on the UI thread). */
     var listener: Listener?
 

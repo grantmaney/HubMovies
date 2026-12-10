@@ -100,8 +100,11 @@ import com.grant.freestreaminghub.data.BROWSER_UA
 import com.grant.freestreaminghub.data.CaptionBackground
 import com.grant.freestreaminghub.data.CaptionMode
 import com.grant.freestreaminghub.data.PlaybackPrefs
+import com.grant.freestreaminghub.data.SOUND_SYNC_AUTO
 import com.grant.freestreaminghub.data.StreamSource
 import com.grant.freestreaminghub.data.ThumbTrack
+import com.grant.freestreaminghub.data.Thumb
+import androidx.compose.runtime.collectAsState
 import com.grant.freestreaminghub.data.TmdbImages
 import com.grant.freestreaminghub.ui.components.PrimaryButton
 import com.grant.freestreaminghub.ui.components.SecondaryButton
@@ -173,8 +176,11 @@ private fun Failed(s: PlayerUi.Failed, onRetry: () -> Unit, onExit: () -> Unit) 
 
 private val Speeds = listOf(0.75f, 1f, 1.25f, 1.5f, 2f)
 
-/** Fast-forward/rewind speeds; Right/Left step through them while fast-forwarding. */
-private val TrickDial = listOf(-60, -30, -10, -5, -3, -2, 2, 3, 5, 10, 30, 60)
+/**
+ * Fast-forward/rewind speeds; Right/Left step through them while fast-forwarding (holding steps
+ * up by itself). 400× crosses a 2-hour film in about 18 seconds; 10× is for landing precisely.
+ */
+private val TrickDial = listOf(-400, -120, -40, -10, 10, 40, 120, 400)
 private val ClockFmt = DateTimeFormatter.ofPattern("h:mm a")
 
 /** The button in the bottom-right corner: Skip intro/recap, or the next episode. */
@@ -191,11 +197,11 @@ private fun Player(now: NowPlaying, vm: PlayerViewModel, onExit: () -> Unit) {
     val thumbs by vm.thumbs.collectAsStateWithLifecycle()
     val subtitles by vm.subtitles.collectAsStateWithLifecycle()
     val captionStatus by vm.captionStatus.collectAsStateWithLifecycle()
-    val captionOffset by vm.captionOffset.collectAsStateWithLifecycle()
+    val captionTiming by vm.captionTiming.collectAsStateWithLifecycle()
     val segments by vm.segments.collectAsStateWithLifecycle()
     val next by vm.next.collectAsStateWithLifecycle()
     // ExoPlayer on the TV, VLC on the PC (VideoPlayers.kt in each app).
-    val player = rememberVideoPlayer(now)
+    val player = rememberVideoPlayer(now, prefs.soundSyncMs)
 
     // ---- State the overlay reads ----
     var position by remember { mutableLongStateOf(now.startMs) }
@@ -277,7 +283,7 @@ private fun Player(now: NowPlaying, vm: PlayerViewModel, onExit: () -> Unit) {
         scrubTarget = null
         trickResume = player.isPlaying || ended
         player.pause()
-        trick = if (direction > 0) 2 else -2
+        trick = if (direction > 0) 10 else -10
         lastTrickStep = System.currentTimeMillis()
         poke()
         SoundFx.move()
@@ -418,25 +424,43 @@ private fun Player(now: NowPlaying, vm: PlayerViewModel, onExit: () -> Unit) {
     }
 
     // Captions follow the video closely (10 times a second).
-    LaunchedEffect(player, subtitles, prefs.captionsOn, captionOffset) {
+    LaunchedEffect(player, subtitles, prefs.captionsOn, captionTiming) {
         val track = subtitles
         if (!prefs.captionsOn || track == null) {
             cues = emptyList()
             return@LaunchedEffect
         }
         while (true) {
-            val lines = track.at(player.currentPosition - captionOffset)
+            val lines = track.at(captionTiming.cueTime(player.currentPosition))
             if (lines != cues) cues = lines
             delay(100)
         }
     }
 
-    // Fast-forward: move the preview position at the chosen speed; stop at either end.
+    // Every 30 s while captions are on: line them up with the voices heard so far.
+    LaunchedEffect(player, subtitles, prefs.captionsOn) {
+        val speech = player.speech ?: return@LaunchedEffect
+        if (!prefs.captionsOn || subtitles == null) return@LaunchedEffect
+        while (true) {
+            delay(30_000)
+            if (player.isPlaying) vm.matchCaptions(speech, player.currentPosition)
+        }
+    }
+
+    // Sound sync changes (panel or Settings) apply at once.
+    LaunchedEffect(prefs.soundSyncMs) { player.setSoundSync(prefs.soundSyncMs) }
+
+    // Fast-forward: move the preview position at the chosen speed, by the time that really passed
+    // (a busy TV can't slow it down); stop at either end.
     LaunchedEffect(trick != 0) {
+        var last = System.nanoTime()
         while (trick != 0) {
-            delay(100)
+            delay(50)
+            val t = System.nanoTime()
+            val elapsedMs = (t - last) / 1_000_000
+            last = t
             val max = player.duration.takeIf { it > 0 } ?: Long.MAX_VALUE
-            trickPos = (trickPos + trick * 100L).coerceIn(0, max)
+            trickPos = (trickPos + trick * elapsedMs).coerceIn(0, max)
             if ((trick < 0 && trickPos == 0L) || (trick > 0 && trickPos >= max - 1_000)) endTrick(commit = true)
         }
     }
@@ -496,10 +520,10 @@ private fun Player(now: NowPlaying, vm: PlayerViewModel, onExit: () -> Unit) {
                         when {
                             back -> endTrick(commit = false)
                             ok || e.key == Key.MediaPlayPause || e.key == Key.MediaPlay -> endTrick(commit = true)
-                            // Taps step the speed; holding steps it every 1.2 s.
+                            // Taps step the speed; holding steps it up every 1.5 s.
                             dir != 0 || ff || rew -> {
                                 val d = if (ff) 1 else if (rew) -1 else dir
-                                if (holdCount <= 1 || nowMs - lastTrickStep > 1_200) stepTrick(d)
+                                if (holdCount <= 1 || nowMs - lastTrickStep > 1_500) stepTrick(d)
                             }
                             else -> poke()
                         }
@@ -606,12 +630,14 @@ private fun Player(now: NowPlaying, vm: PlayerViewModel, onExit: () -> Unit) {
                             now = now,
                             prefs = prefs,
                             captionStatus = captionStatus,
-                            captionOffset = captionOffset,
+                            captionTiming = captionTiming,
                             qualities = stream?.sources.orEmpty(),
                             speed = speed,
                             firstFocus = panelFocus,
                             onCaptions = { vm.setCaptions(it); SoundFx.select() },
                             onNudge = { vm.nudgeCaptions(it); SoundFx.tick() },
+                            onAutoTiming = { vm.autoCaptions(); SoundFx.select() },
+                            onSoundSync = { ms -> vm.setSoundSync(ms); SoundFx.tick() },
                             onQuality = { q -> save(); vm.setQuality(q, player.currentPosition); SoundFx.select() },
                             onSpeed = { s -> speed = s; vm.speed = s; player.setSpeed(s); SoundFx.select() },
                             onClose = { panelOpen = false; SoundFx.move() },
@@ -791,23 +817,37 @@ private fun Timeline(
 private fun ThumbPreview(thumbs: ThumbTrack, at: Long, referer: String?, modifier: Modifier = Modifier) {
     val t = thumbs.at(at) ?: return
     val ctx = LocalPlatformContext.current
-    val request = remember(t.image) {
-        ImageRequest.Builder(ctx)
-            .data(t.image)
-            .httpHeaders(NetworkHeaders.Builder().set("User-Agent", BROWSER_UA).apply { referer?.let { set("Referer", it) } }.build())
-            .size(coil3.size.Size.ORIGINAL)
-            .build()
+    fun request(url: String) = ImageRequest.Builder(ctx)
+        .data(url)
+        .httpHeaders(NetworkHeaders.Builder().set("User-Agent", BROWSER_UA).apply { referer?.let { set("Referer", it) } }.build())
+        .size(coil3.size.Size.ORIGINAL)
+        .build()
+    // Every sprite sheet loads up front (a film has a few dozen), so fast-forwarding at 400x
+    // never waits on the network.
+    LaunchedEffect(thumbs) {
+        val loader = coil3.SingletonImageLoader.get(ctx)
+        thumbs.images.forEach { loader.enqueue(request(it)) }
     }
-    val painter = rememberAsyncImagePainter(request)
+    val req = remember(t.image) { request(t.image) }
+    val painter = rememberAsyncImagePainter(req)
+    val state by painter.state.collectAsState()
+    // The last picture that was ready stays up until the next one is (no blank frames).
+    var lastGood by remember { mutableStateOf<Pair<Thumb, androidx.compose.ui.graphics.painter.Painter>?>(null) }
+    val ready = (state as? coil3.compose.AsyncImagePainter.State.Success)?.painter
+    if (ready != null && lastGood?.let { it.first == t && it.second === ready } != true) lastGood = t to ready
+    val (thumb, sheetPainter) = (if (ready != null) t to ready else lastGood) ?: run {
+        Box(modifier.background(Color.Black))
+        return
+    }
     Canvas(modifier.background(Color.Black)) {
-        val sheet = painter.intrinsicSize
+        val sheet = sheetPainter.intrinsicSize
         if (sheet.isUnspecified || sheet.width <= 0f) return@Canvas
-        val scale = size.width / t.w
-        val drawH = t.h * scale
+        val scale = size.width / thumb.w
+        val drawH = thumb.h * scale
         val top = (size.height - drawH) / 2
         clipRect(0f, top, size.width, top + drawH) {
-            translate(-t.x * scale, top - t.y * scale) {
-                with(painter) { draw(Size(sheet.width * scale, sheet.height * scale)) }
+            translate(-thumb.x * scale, top - thumb.y * scale) {
+                with(sheetPainter) { draw(Size(sheet.width * scale, sheet.height * scale)) }
             }
         }
     }
@@ -914,12 +954,14 @@ private fun InfoPanel(
     now: NowPlaying,
     prefs: PlaybackPrefs,
     captionStatus: CaptionStatus,
-    captionOffset: Long,
+    captionTiming: CaptionTiming,
     qualities: List<StreamSource>,
     speed: Float,
     firstFocus: FocusRequester,
     onCaptions: (CaptionMode) -> Unit,
     onNudge: (Long) -> Unit,
+    onAutoTiming: () -> Unit,
+    onSoundSync: (Int) -> Unit,
     onQuality: (StreamSource) -> Unit,
     onSpeed: (Float) -> Unit,
     onClose: () -> Unit,
@@ -964,10 +1006,15 @@ private fun InfoPanel(
             var r = 1
             if (prefs.captionsOn && captionStatus == CaptionStatus.Ready) {
                 val myRow = r++
-                PanelRow("Timing", note = if (captionOffset == 0L) null else "%+.2f s".format(captionOffset / 1000.0)) {
+                val t = captionTiming
+                PanelRow("Timing", note = when {
+                    t.auto && t.matched -> "matched to voices"
+                    t.auto -> "matching…"
+                    else -> "%+.2f s".format(t.offsetMs / 1000.0)
+                }) {
+                    PanelOption("Auto", t.auto, onFocus = { row = myRow }, onClick = onAutoTiming, onInteract = onInteract)
                     PanelOption("Earlier", false, onFocus = { row = myRow }, onClick = { onNudge(-250) }, onInteract = onInteract)
                     PanelOption("Later", false, onFocus = { row = myRow }, onClick = { onNudge(250) }, onInteract = onInteract)
-                    if (captionOffset != 0L) PanelOption("Reset", false, onFocus = { row = myRow }, onClick = { onNudge(-captionOffset) }, onInteract = onInteract)
                 }
             }
             if (qualities.size > 1) {
@@ -977,6 +1024,14 @@ private fun InfoPanel(
                         PanelOption(q.label, q == now.quality, onFocus = { row = myRow }, onClick = { onQuality(q) }, onInteract = onInteract)
                     }
                 }
+            }
+            val soundRow = r++
+            val sync = prefs.soundSyncMs
+            // Sound out of step with lips (soundbars add delay): Earlier holds the picture back.
+            PanelRow("Sound sync", note = if (sync < 0) "automatic" else if (sync == 0) "off" else "picture +$sync ms") {
+                PanelOption("Auto", sync < 0, onFocus = { row = soundRow }, onClick = { onSoundSync(SOUND_SYNC_AUTO) }, onInteract = onInteract)
+                PanelOption("Earlier", false, onFocus = { row = soundRow }, onClick = { onSoundSync((sync.coerceAtLeast(0) + 25).coerceAtMost(800)) }, onInteract = onInteract)
+                PanelOption("Later", false, onFocus = { row = soundRow }, onClick = { onSoundSync((sync.coerceAtLeast(0) - 25).coerceAtLeast(0)) }, onInteract = onInteract)
             }
             val speedRow = r
             PanelRow("Speed") {

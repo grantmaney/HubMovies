@@ -49,7 +49,7 @@ private val factory: MediaPlayerFactory? by lazy {
 
 /** A player for [now], already loading and set to play (and to start at its resume point). */
 @Composable
-fun rememberVideoPlayer(now: NowPlaying): VideoPlayer = remember { VlcVideoPlayer(now) }
+fun rememberVideoPlayer(now: NowPlaying, soundSyncMs: Int): VideoPlayer = remember { VlcVideoPlayer(now).also { it.setSoundSync(soundSyncMs) } }
 
 /** Where the picture is drawn: the newest frame, scaled to fit, centered. */
 @Composable
@@ -97,6 +97,16 @@ private class VlcVideoPlayer(private val now: NowPlaying) : VideoPlayer {
 
     override var listener: VideoPlayer.Listener? = null
 
+    /** VLC can't share its sound with the app, so subtitles keep their own timing on the PC. */
+    override val speech: com.grant.freestreaminghub.data.SpeechTrack? = null
+    private var soundSyncMs = 0
+
+    /** VLC plays the sound early instead of holding the picture back (same effect). */
+    override fun setSoundSync(ms: Int) {
+        soundSyncMs = ms.coerceAtLeast(0)
+        mp?.audio()?.setDelay(-soundSyncMs * 1000L)
+    }
+
     init {
         if (mp != null) {
             mp.videoSurface().set(factory!!.videoSurfaces().newVideoSurface(frames, frames, true))
@@ -107,6 +117,7 @@ private class VlcVideoPlayer(private val now: NowPlaying) : VideoPlayer {
                 }
                 override fun playing(mediaPlayer: MediaPlayer) = ui {
                     ended = false
+                    if (soundSyncMs > 0) mp.audio().setDelay(-soundSyncMs * 1000L)
                     setPlaying(true)
                     listener?.onState(isBuffering = false, isEnded = false)
                     if (speed != 1f) mp.controls().setRate(speed)

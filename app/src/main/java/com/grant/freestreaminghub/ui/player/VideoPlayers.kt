@@ -1,22 +1,33 @@
 package com.grant.freestreaminghub.ui.player
 
+import android.content.Context
 import androidx.annotation.OptIn
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
-import androidx.media3.common.Player
+import androidx.media3.common.MimeTypes
 import androidx.media3.common.PlaybackException
+import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.datasource.DefaultHttpDataSource
+import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.audio.AudioSink
+import androidx.media3.exoplayer.audio.ForwardingAudioSink
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
+import androidx.media3.exoplayer.trackselection.DefaultTrackSelector
 import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
+import com.grant.freestreaminghub.data.BROWSER_UA
+import com.grant.freestreaminghub.data.SOUND_SYNC_AUTO
+import com.grant.freestreaminghub.data.SpeechTrack
+import java.nio.ByteBuffer
 
 // The TV app's video player: ExoPlayer behind the shared VideoPlayer interface.
 // The Windows app (desktop/) has its own copy of this file that uses VLC.
@@ -24,18 +35,30 @@ import androidx.media3.ui.PlayerView
 /** A player for [now], already loading and set to play (from [NowPlaying.startMs]). */
 @Composable
 @OptIn(UnstableApi::class)
-fun rememberVideoPlayer(now: NowPlaying): VideoPlayer {
+fun rememberVideoPlayer(now: NowPlaying, soundSyncMs: Int): VideoPlayer {
     val context = LocalContext.current
     return remember {
         // Some streams' servers only answer requests that name the player's site (Referer).
         val http = DefaultHttpDataSource.Factory()
-            .setUserAgent(com.grant.freestreaminghub.data.BROWSER_UA)
+            .setUserAgent(BROWSER_UA)
             .setAllowCrossProtocolRedirects(true)
             .apply { now.referer?.let { setDefaultRequestProperties(mapOf("Referer" to it)) } }
-        val exo = ExoPlayer.Builder(context)
+        val speech = SpeechTrack()
+        var sink: HubAudioSink? = null
+        // The sound goes through HubAudioSink: it shares the decoded sound with SpeechTrack and
+        // can hold the picture back for a slow soundbar.
+        val renderers = object : DefaultRenderersFactory(context) {
+            override fun buildAudioSink(context: Context, enableFloatOutput: Boolean, enableAudioTrackPlaybackParams: Boolean): AudioSink? {
+                val base = super.buildAudioSink(context, false, enableAudioTrackPlaybackParams) ?: return null
+                return HubAudioSink(base, speech).also { sink = it }
+            }
+        }
+        val selector = DefaultTrackSelector(context)
+        val exo = ExoPlayer.Builder(context, renderers)
+            .setTrackSelector(selector)
             .setMediaSourceFactory(DefaultMediaSourceFactory(DefaultDataSource.Factory(context, http)))
             .build()
-        ExoVideoPlayer(exo, now)
+        ExoVideoPlayer(exo, selector, sink, speech, now, soundSyncMs)
     }
 }
 
@@ -60,12 +83,32 @@ fun VideoSurface(player: VideoPlayer, modifier: Modifier = Modifier) {
     )
 }
 
-private class ExoVideoPlayer(val exo: ExoPlayer, now: NowPlaying) : VideoPlayer {
+@OptIn(UnstableApi::class)
+private class ExoVideoPlayer(
+    val exo: ExoPlayer,
+    private val selector: DefaultTrackSelector,
+    private val sink: HubAudioSink?,
+    override val speech: SpeechTrack,
+    now: NowPlaying,
+    soundSyncMs: Int,
+) : VideoPlayer {
     override var listener: VideoPlayer.Listener? = null
+    private var syncMs = soundSyncMs
+    private var speed = 1f
+    /** Tunneling failed once on this video; it stays off. */
+    private var tunnelingBroken = false
 
     private val events = object : Player.Listener {
         override fun onIsPlayingChanged(isPlaying: Boolean) { listener?.onIsPlayingChanged(isPlaying) }
         override fun onPlayerError(error: PlaybackException) {
+            // A decoder that claims tunneled playback but can't do it: play the normal way.
+            if (tunneled() && !tunnelingBroken) {
+                tunnelingBroken = true
+                applySync()
+                exo.prepare()
+                exo.play()
+                return
+            }
             listener?.onError(error.errorCodeName)
         }
         override fun onPlaybackStateChanged(state: Int) {
@@ -78,11 +121,33 @@ private class ExoVideoPlayer(val exo: ExoPlayer, now: NowPlaying) : VideoPlayer 
             .setUri(now.url)
             .setMediaMetadata(MediaMetadata.Builder().setTitle(now.title).build())
             .build()
+        applySync()
         exo.addListener(events)
         exo.setMediaItem(media)
         if (now.startMs > 0) exo.seekTo(now.startMs)
         exo.prepare()
         exo.playWhenReady = true
+    }
+
+    /**
+     * Automatic: "tunneled" playback, where the TV's video hardware times each picture to the
+     * sound's real way out (how the streaming apps keep a soundbar in sync). Not while playing
+     * faster or slower (most TVs can't tunnel then). A set delay: the normal way, picture held back.
+     */
+    private fun tunneled() = syncMs == SOUND_SYNC_AUTO && speed == 1f && !tunnelingBroken
+
+    private fun applySync() {
+        val tunnel = tunneled()
+        if (selector.parameters.tunnelingEnabled != tunnel) {
+            selector.setParameters(selector.buildUponParameters().setTunnelingEnabled(tunnel))
+        }
+        sink?.delayUs = if (syncMs > 0) syncMs * 1000L else 0L
+    }
+
+    override fun setSoundSync(ms: Int) {
+        if (ms == syncMs) return
+        syncMs = ms
+        applySync()
     }
 
     override val currentPosition get() = exo.currentPosition
@@ -91,9 +156,56 @@ private class ExoVideoPlayer(val exo: ExoPlayer, now: NowPlaying) : VideoPlayer 
     override fun play() = exo.play()
     override fun pause() = exo.pause()
     override fun seekTo(positionMs: Long) = exo.seekTo(positionMs)
-    override fun setSpeed(speed: Float) = exo.setPlaybackSpeed(speed)
+    override fun setSpeed(speed: Float) {
+        this.speed = speed
+        exo.setPlaybackSpeed(speed)
+        applySync()
+    }
     override fun release() {
         exo.removeListener(events)
         exo.release()
+    }
+}
+
+/**
+ * ExoPlayer's normal sound output with two additions: each block of decoded sound is also
+ * handed to [speech] (with its time in the video), and the reported sound clock can run [delayUs]
+ * behind, which makes ExoPlayer show each picture that much later (to match a soundbar's delay).
+ */
+@OptIn(UnstableApi::class)
+private class HubAudioSink(sink: AudioSink, private val speech: SpeechTrack) : ForwardingAudioSink(sink) {
+    @Volatile var delayUs = 0L
+    private var pcm16 = false
+    private var channels = 0
+    private var rate = 0
+    private var streamOffsetUs = 0L
+    private var lastFedUs = Long.MIN_VALUE
+
+    override fun configure(config: AudioSink.AudioSinkConfig) {
+        val f = config.format
+        pcm16 = f.sampleMimeType == MimeTypes.AUDIO_RAW && f.pcmEncoding == C.ENCODING_PCM_16BIT
+        channels = f.channelCount
+        rate = f.sampleRate
+        super.configure(config)
+    }
+
+    override fun setOutputStreamOffsetUs(outputStreamOffsetUs: Long) {
+        streamOffsetUs = outputStreamOffsetUs
+        super.setOutputStreamOffsetUs(outputStreamOffsetUs)
+    }
+
+    override fun handleBuffer(buffer: ByteBuffer, presentationTimeUs: Long, encodedAccessUnitCount: Int): Boolean {
+        // The same block comes back until it's all written; share it once.
+        if (pcm16 && presentationTimeUs != lastFedUs) {
+            lastFedUs = presentationTimeUs
+            runCatching { speech.feedPcm16(buffer, presentationTimeUs - streamOffsetUs, channels, rate) }
+        }
+        return super.handleBuffer(buffer, presentationTimeUs, encodedAccessUnitCount)
+    }
+
+    override fun getCurrentPositionUs(sourceEnded: Boolean): Long {
+        val p = super.getCurrentPositionUs(sourceEnded)
+        val d = delayUs
+        return if (p == AudioSink.CURRENT_POSITION_NOT_SET || d == 0L) p else p - d
     }
 }

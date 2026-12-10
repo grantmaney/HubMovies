@@ -24,6 +24,8 @@ import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
 import com.grant.freestreaminghub.data.CaptionBackground
 import com.grant.freestreaminghub.data.PlaybackPrefs
+import com.grant.freestreaminghub.data.SOUND_SYNC_AUTO
+import com.grant.freestreaminghub.data.soundSyncLabel
 import com.grant.freestreaminghub.ui.theme.Hub
 import com.grant.freestreaminghub.ui.theme.Manrope
 import androidx.compose.foundation.rememberScrollState
@@ -55,6 +57,11 @@ fun PlaybackSettings(prefs: PlaybackPrefs, onChange: ((PlaybackPrefs) -> Playbac
         Text("Playback", style = MaterialTheme.typography.headlineSmall, modifier = Modifier.padding(bottom = 8.dp))
         GroupLabel("Video")
         SettingRow("Quality", "Lower uses less data; drops to the next one down when a title doesn't have it", value = prefs.quality.label) { onChange { it.copy(quality = it.quality.next()) } }
+        SettingRow(
+            "Sound sync",
+            "For a soundbar or receiver. Automatic lets the TV line sound up with the picture; if voices still lag, pick a delay (also in the player: Down › Sound sync)",
+            value = soundSyncLabel(prefs.soundSyncMs),
+        ) { onChange { it.copy(soundSyncMs = nextSoundSync(it.soundSyncMs)) } }
         GroupLabel("Shows")
         SettingRow("Play the next episode", "When the credits start, count down 15 seconds and play it", on = prefs.autoplayNext) { onChange { it.copy(autoplayNext = !it.autoplayNext) } }
         SettingRow("Skip intros and recaps automatically", "Off: a Skip intro button shows instead", on = prefs.autoSkipIntro) { onChange { it.copy(autoSkipIntro = !it.autoSkipIntro) } }
@@ -74,6 +81,11 @@ fun PlaybackSettings(prefs: PlaybackPrefs, onChange: ((PlaybackPrefs) -> Playbac
 private fun GroupLabel(text: String) {
     Text(text, style = MaterialTheme.typography.labelMedium, color = Hub.TextFaint, modifier = Modifier.padding(top = 14.dp, bottom = 2.dp))
 }
+
+private val SoundSyncSteps = listOf(SOUND_SYNC_AUTO, 0, 50, 100, 150, 200, 250, 300, 400, 500)
+
+/** The next longer delay (values set in the player land between steps), then back to Automatic. */
+private fun nextSoundSync(ms: Int): Int = SoundSyncSteps.firstOrNull { it > ms } ?: SOUND_SYNC_AUTO
 
 private inline fun <reified T : Enum<T>> T.next(): T {
     val all = enumValues<T>()

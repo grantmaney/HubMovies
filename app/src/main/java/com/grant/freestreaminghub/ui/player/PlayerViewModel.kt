@@ -6,6 +6,10 @@ import androidx.lifecycle.viewModelScope
 import androidx.navigation.toRoute
 import com.grant.freestreaminghub.HubApp
 import com.grant.freestreaminghub.data.CaptionMode
+import com.grant.freestreaminghub.data.CaptionSyncer
+import com.grant.freestreaminghub.data.SpeechTrack
+import com.grant.freestreaminghub.data.SubtitleSync
+import com.grant.freestreaminghub.data.SyncFit
 import com.grant.freestreaminghub.data.EpisodeSegments
 import com.grant.freestreaminghub.data.FoundStream
 import com.grant.freestreaminghub.data.PlaybackPrefs
@@ -23,7 +27,9 @@ import com.grant.freestreaminghub.data.TmdbEpisode
 import com.grant.freestreaminghub.data.TmdbImages
 import com.grant.freestreaminghub.data.WatchProgress
 import com.grant.freestreaminghub.ui.PlayerRoute
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -52,6 +58,15 @@ data class NowPlaying(
 /** A show's next episode, for the Next episode card. */
 data class NextEpisode(val season: Int, val episode: Int, val name: String, val still: String?) {
     val label: String get() = "S$season E$episode" + (name.takeIf { it.isNotBlank() }?.let { " · $it" } ?: "")
+}
+
+/**
+ * Subtitle timing: a cue written for c ms shows at c × [scale] + [offsetMs]. [auto]: lined up
+ * with the voices by itself ([matched] once it has found them); off after Earlier/Later.
+ */
+data class CaptionTiming(val offsetMs: Long = 0, val scale: Double = 1.0, val auto: Boolean = true, val matched: Boolean = false) {
+    /** The subtitle-file time to show at video time [positionMs]. */
+    fun cueTime(positionMs: Long): Long = ((positionMs - offsetMs) / scale).toLong()
 }
 
 /** Whether subtitles are loading, missing, or ready. */
@@ -90,9 +105,10 @@ class PlayerViewModel(savedStateHandle: SavedStateHandle) : ViewModel() {
     private val _captionStatus = MutableStateFlow(CaptionStatus.Off)
     val captionStatus: StateFlow<CaptionStatus> = _captionStatus.asStateFlow()
 
-    /** Nudges caption timing: positive shows them later. Kept across episodes. */
-    private val _captionOffset = MutableStateFlow(0L)
-    val captionOffset: StateFlow<Long> = _captionOffset.asStateFlow()
+    private val _captionTiming = MutableStateFlow(CaptionTiming())
+    val captionTiming: StateFlow<CaptionTiming> = _captionTiming.asStateFlow()
+    private val syncer = CaptionSyncer()
+    private var syncJob: Job? = null
 
     private val _segments = MutableStateFlow(EpisodeSegments())
     val segments: StateFlow<EpisodeSegments> = _segments.asStateFlow()
@@ -122,7 +138,7 @@ class PlayerViewModel(savedStateHandle: SavedStateHandle) : ViewModel() {
         extrasJob?.cancel()
         _stream.value = null
         _thumbs.value = null
-        _subtitles.value = null
+        useTrack(null)
         _segments.value = EpisodeSegments()
         _next.value = null
         job = viewModelScope.launch {
@@ -189,7 +205,7 @@ class PlayerViewModel(savedStateHandle: SavedStateHandle) : ViewModel() {
         val runtime = if (target.isTv) target.season?.let { s -> seasons[s]?.firstOrNull { it.episodeNumber == target.episode }?.runtime } else d.runtime
         val track = Subtitles.load(imdb, target.season, target.episode, cc = mode == CaptionMode.EnglishCC, runtimeMin = runtime)
             ?: if (mode == CaptionMode.EnglishCC) Subtitles.load(imdb, target.season, target.episode, cc = false, runtimeMin = runtime) else null
-        _subtitles.value = track
+        useTrack(track)
         _captionStatus.value = if (track != null) CaptionStatus.Ready else CaptionStatus.NotFound
     }
 
@@ -197,13 +213,54 @@ class PlayerViewModel(savedStateHandle: SavedStateHandle) : ViewModel() {
         viewModelScope.launch {
             HubApp.settings.updatePlayback { it.copy(captions = mode) }
             prefs.first { it.captions == mode }
-            _subtitles.value = null
+            useTrack(null)
             loadSubtitles()
         }
     }
 
+    /** A new subtitle file: start from the timing found for it last time, and keep matching. */
+    private fun useTrack(track: SubtitleTrack?) {
+        syncer.reset()
+        val saved = track?.tag?.takeIf { it.isNotEmpty() }?.let(Subtitles::savedSync)
+        _captionTiming.value = if (saved != null) CaptionTiming(saved.offsetMs, saved.scale, auto = true, matched = true) else CaptionTiming()
+        _subtitles.value = track
+    }
+
+    /** Earlier/Later: moves the captions by hand (auto-matching stops until Auto is chosen). */
     fun nudgeCaptions(deltaMs: Long) {
-        _captionOffset.value = (_captionOffset.value + deltaMs).coerceIn(-10_000, 10_000)
+        val t = _captionTiming.value
+        _captionTiming.value = t.copy(offsetMs = (t.offsetMs + deltaMs).coerceIn(-30_000, 30_000), auto = false)
+    }
+
+    /** Sound sync (Auto, or how long the picture waits); saved for every video. */
+    fun setSoundSync(ms: Int) {
+        viewModelScope.launch { HubApp.settings.updatePlayback { it.copy(soundSyncMs = ms) } }
+    }
+
+    /** Back to matching captions to the voices by itself. */
+    fun autoCaptions() {
+        syncer.reset()
+        _captionTiming.value = _captionTiming.value.copy(auto = true)
+    }
+
+    /**
+     * Lines subtitles up with the voices heard over the last few minutes (called every 30 s while
+     * captions are on). The match moves the captions only when it's sure (see CaptionSyncer).
+     */
+    fun matchCaptions(speech: SpeechTrack, positionMs: Long) {
+        val track = _subtitles.value ?: return
+        if (!_captionTiming.value.auto || syncJob?.isActive == true) return
+        syncJob = viewModelScope.launch {
+            val from = (positionMs - 6 * 60_000L).coerceAtLeast(0)
+            val fit: SyncFit? = withContext(Dispatchers.Default) {
+                SubtitleSync.fit(speech.snapshot(from, positionMs), from, track.cues)
+            }
+            val lock = syncer.add(fit) ?: return@launch
+            val t = _captionTiming.value
+            if (!t.auto || _subtitles.value !== track) return@launch
+            _captionTiming.value = CaptionTiming(lock.offsetMs, lock.scale, auto = true, matched = true)
+            if (track.tag.isNotEmpty()) withContext(Dispatchers.IO) { Subtitles.saveSync(track.tag, lock) }
+        }
     }
 
     /** Switches picture quality, carrying on from [positionMs]; also saved as the default. */

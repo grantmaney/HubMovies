@@ -4,6 +4,7 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
@@ -50,8 +51,22 @@ data class PlaybackPrefs(
     val uiSounds: Boolean = true,
     /** Size of the whole interface (not a playback setting, but it lives on the same Settings page). */
     val displaySize: DisplaySize = DisplaySize.Standard,
+    /**
+     * Lip sync with a soundbar or receiver: [SOUND_SYNC_AUTO] lets the TV's video hardware keep
+     * picture and sound together; 0 and up holds the picture back that many ms instead.
+     */
+    val soundSyncMs: Int = SOUND_SYNC_AUTO,
 ) {
     val captionsOn: Boolean get() = captions != CaptionMode.Off
+}
+
+const val SOUND_SYNC_AUTO = -1
+
+/** "Automatic", "Off" or "Picture waits 150 ms" for a [PlaybackPrefs.soundSyncMs]. */
+fun soundSyncLabel(ms: Int): String = when {
+    ms < 0 -> "Automatic"
+    ms == 0 -> "Off"
+    else -> "Picture waits $ms ms"
 }
 
 /**
@@ -69,6 +84,7 @@ class SettingsRepository(private val store: DataStore<Preferences>) {
     private val autoSkipKey = booleanPreferencesKey("auto_skip_intro")
     private val uiSoundsKey = booleanPreferencesKey("ui_sounds")
     private val displaySizeKey = stringPreferencesKey("display_size")
+    private val soundSyncKey = intPreferencesKey("sound_sync_ms")
     private val tourSeenKey = booleanPreferencesKey("tour_seen")
     /** Where the stream site's player lives (learned from the site; saves a page load per Play). */
     private val embedKey = stringPreferencesKey("stream_embed_origin")
@@ -100,6 +116,7 @@ class SettingsRepository(private val store: DataStore<Preferences>) {
             p[autoSkipKey] = n.autoSkipIntro
             p[uiSoundsKey] = n.uiSounds
             p[displaySizeKey] = n.displaySize.name
+            p[soundSyncKey] = n.soundSyncMs
         }
     }
 
@@ -115,6 +132,7 @@ class SettingsRepository(private val store: DataStore<Preferences>) {
             autoSkipIntro = p[autoSkipKey] ?: d.autoSkipIntro,
             uiSounds = p[uiSoundsKey] ?: d.uiSounds,
             displaySize = DisplaySize.entries.firstOrNull { it.name == p[displaySizeKey] } ?: d.displaySize,
+            soundSyncMs = p[soundSyncKey] ?: d.soundSyncMs,
         )
     }
 }

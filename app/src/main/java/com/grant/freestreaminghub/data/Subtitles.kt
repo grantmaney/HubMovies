@@ -16,8 +16,8 @@ import java.util.zip.GZIPInputStream
 /** One caption: shown from [startMs] to [endMs]. */
 data class Cue(val startMs: Long, val endMs: Long, val lines: List<String>)
 
-/** A whole subtitle file, ready to look up by time. */
-class SubtitleTrack(val cues: List<Cue>) {
+/** A whole subtitle file, ready to look up by time. [tag] names the file (for its saved timing). */
+class SubtitleTrack(val cues: List<Cue>, val tag: String = "") {
     /** The lines to show at [positionMs] (empty = none). Binary search: cues are in time order. */
     fun at(positionMs: Long): List<String> {
         var lo = 0
@@ -67,7 +67,7 @@ object Subtitles {
         val digits = imdbId.removePrefix("tt").trimStart('0').ifEmpty { return@withContext null }
         val tag = listOfNotNull(digits, season?.let { "s$it" }, episode?.let { "e$it" }, if (cc) "cc" else "en").joinToString("-")
         val cacheFile = File(HubApp.cacheDir, "subs/$tag.srt")
-        if (cacheFile.exists() && cacheFile.length() > 0) return@withContext parseSrt(cacheFile.readText())
+        if (cacheFile.exists() && cacheFile.length() > 0) return@withContext SubtitleTrack(parseSrt(cacheFile.readText()).cues, tag)
         runCatching {
             val path = if (season != null && episode != null) "episode-$episode/imdbid-$digits/season-$season" else "imdbid-$digits"
             val results = get("https://rest.opensubtitles.org/search/$path/sublanguageid-eng")?.let {
@@ -85,10 +85,20 @@ object Subtitles {
                 if (track.cues.size < 20) continue
                 cacheFile.parentFile?.mkdirs()
                 cacheFile.writeText(toSrt(track))
-                return@withContext track
+                return@withContext SubtitleTrack(track.cues, tag)
             }
             null
         }.getOrNull()
+    }
+
+    /** The timing auto-sync found for a subtitle file last time (so Resume starts in sync). */
+    fun savedSync(tag: String): SyncFit? = runCatching {
+        val (o, k) = File(HubApp.cacheDir, "subs/$tag.sync").readText().trim().split(" ")
+        SyncFit(o.toLong(), k.toDouble(), 0.0, 0.0)
+    }.getOrNull()
+
+    fun saveSync(tag: String, fit: SyncFit) {
+        runCatching { File(HubApp.cacheDir, "subs/$tag.sync").writeText("${fit.offsetMs} ${fit.scale}") }
     }
 
     private fun charset(name: String?): Charset =
