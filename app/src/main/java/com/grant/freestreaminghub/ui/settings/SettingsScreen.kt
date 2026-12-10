@@ -80,16 +80,30 @@ fun SettingsScreen(
 ) {
     val playback by viewModel.playback.collectAsStateWithLifecycle()
     var section by rememberSaveable { mutableStateOf(Section.Playback) }
+    val menuItems = remember { Section.entries.associateWith { FocusRequester() } }
 
     com.grant.freestreaminghub.ui.components.RailPage(com.grant.freestreaminghub.ui.components.Dest.Settings, onNavigate) {
     Row(modifier = Modifier.fillMaxSize()) {
-        SectionRail(section, onSection = { section = it })
+        SectionRail(section, menuItems, onSection = { section = it })
         // The right side shows whichever section is focused on the left.
         AnimatedContent(
             targetState = section,
             transitionSpec = { (fadeIn(tween(220)) + slideInVertically(tween(260)) { it / 24 }) togetherWith fadeOut(tween(120)) },
             label = "section",
-            modifier = Modifier.weight(1f).fillMaxHeight(),
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxHeight()
+                // Left from any setting goes back to the Settings menu (the open section), not to the
+                // side rail: settings lower on the page sit below the menu's items, so the nearest
+                // thing to their left would be the rail.
+                .focusProperties {
+                    onExit = {
+                        if (requestedFocusDirection == androidx.compose.ui.focus.FocusDirection.Left &&
+                            menuItems.getValue(section).requestFocus()
+                        ) cancelFocusChange()
+                    }
+                }
+                .focusGroup(),
         ) { sec ->
             when (sec) {
                 Section.Playback -> PlaybackSettings(playback, viewModel::updatePlayback, Modifier.padding(start = 24.dp))
@@ -105,8 +119,7 @@ fun SettingsScreen(
  * left from the right side always lands on the current section.
  */
 @Composable
-private fun SectionRail(current: Section, onSection: (Section) -> Unit) {
-    val items = remember { Section.entries.associateWith { FocusRequester() } }
+private fun SectionRail(current: Section, items: Map<Section, FocusRequester>, onSection: (Section) -> Unit) {
     // Focus the menu once when Settings opens.
     var didFocus by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(Unit) {
