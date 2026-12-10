@@ -186,6 +186,7 @@ private fun Player(
     val timelineFocus = remember { FocusRequester() }
     val panelFocus = remember { FocusRequester() }
     val rootFocus = remember { FocusRequester() }
+    var refocus by remember { mutableIntStateOf(0) }
     val scope = rememberCoroutineScope()
 
     fun save() {
@@ -249,9 +250,17 @@ private fun Player(
             }
         }
         val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_PAUSE) {
-                player.pause()
-                save()
+            when (event) {
+                // Pause only when the app goes out of sight (Home on the TV, minimized on the PC).
+                // ON_PAUSE alone also fires on the PC whenever another window is clicked.
+                Lifecycle.Event.ON_STOP -> {
+                    player.pause()
+                    save()
+                }
+                // Coming back (e.g. clicking the PC window again) can leave nothing focused, so
+                // keys and Back would go nowhere: give focus back to what was focused.
+                Lifecycle.Event.ON_RESUME -> refocus++
+                else -> Unit
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
@@ -281,7 +290,7 @@ private fun Player(
 
     LaunchedEffect(ended) { if (ended) controlsVisible = true }
 
-    LaunchedEffect(controlsVisible, panelOpen) {
+    LaunchedEffect(controlsVisible, panelOpen, refocus) {
         when {
             !controlsVisible -> { panelOpen = false; runCatching { rootFocus.requestFocus() } }
             panelOpen -> runCatching { panelFocus.requestFocus() }
@@ -304,12 +313,14 @@ private fun Player(
                 if (e.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
                 val wasHidden = !controlsVisible
                 val ok = e.key == Key.DirectionCenter || e.key == Key.Enter
+                // The remote's Back, or Esc / the mouse's back button on the PC.
+                val back = e.key == Key.Back || e.key == Key.Escape
                 when {
                     // Back steps out one level: panel, then controls, then (BackHandler below) the player.
                     // Handled here because Compose would otherwise use Back to move focus to this Box.
-                    e.key == Key.Back && panelOpen -> { panelOpen = false; true }
-                    e.key == Key.Back && controlsVisible -> { controlsVisible = false; true }
-                    e.key == Key.Back -> false
+                    back && panelOpen -> { panelOpen = false; true }
+                    back && controlsVisible -> { controlsVisible = false; true }
+                    back -> false
                     e.key == Key.MediaPlayPause -> { playPause(); poke(); true }
                     e.key == Key.MediaFastForward -> { scrub(1); poke(); true }
                     e.key == Key.MediaRewind -> { scrub(-1); poke(); true }
