@@ -45,6 +45,11 @@ struct RootView: View {
             tab = r.tab
             demoRoute = r.route
             demoReady = true
+            if Demo.screen == "player", let t = r.play {
+                UserDefaults.standard.set("en", forKey: "captions")
+                try? await Task.sleep(nanoseconds: 500_000_000)
+                player.play(PlayItem(title: t, startMs: 30_000))
+            }
         }
     }
 
@@ -98,7 +103,7 @@ enum Demo {
         return a[i + 1]
     }
 
-    static func prepare() async -> (tab: Int, route: Route?) {
+    static func prepare() async -> (tab: Int, route: Route?, play: Title?) {
         let shows = (try? await TMDB.trending("tv", window: "day")) ?? []
         let movies = (try? await TMDB.trending("movie", window: "day")) ?? []
         let lib = Library.shared
@@ -108,13 +113,14 @@ enum Demo {
             for t in shows.dropFirst().prefix(3) + movies.dropFirst().prefix(3) where !lib.inList(t) { lib.toggleList(t) }
         }
         switch screen {
-        case "movies": return (1, nil)
-        case "shows": return (2, nil)
-        case "search": return (3, nil)
-        case "mylist": return (4, nil)
-        case "show": return (0, shows.first.map { .title($0) })
-        case "movie": return (0, movies.first.map { .title($0) })
-        default: return (0, nil)
+        case "movies": return (1, nil, nil)
+        case "shows": return (2, nil, nil)
+        case "search": return (3, nil, nil)
+        case "mylist": return (4, nil, nil)
+        case "show": return (0, shows.first.map { .title($0) }, nil)
+        case "movie": return (0, movies.first.map { .title($0) }, nil)
+        case "player": return (0, nil, movies.first)
+        default: return (0, nil, nil)
         }
     }
 }

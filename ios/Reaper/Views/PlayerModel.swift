@@ -87,7 +87,11 @@ final class PlayerModel: NSObject, ObservableObject {
 
     private func find(fresh: Bool) async {
         let target = StreamTarget(kind: title.kind, tmdbId: title.id, season: item.season, episode: item.episode)
-        guard let f = await StreamFinder.shared.find(target, fresh: fresh) else {
+        // Demo mode (CI): Apple's public test stream through the same playlist server.
+        let demoStream = AppState.shared.demo ? FoundStream(sources: [StreamSource(height: 1080, url: URL(string:
+            "https://devstreaming-cdn.apple.com/videos/streaming/examples/img_bipbop_adv_example_fmp4/master.m3u8")!)],
+            referer: "https://example.com/", foundAt: Date()) : nil
+        guard let f = demoStream ?? (await StreamFinder.shared.find(target, fresh: fresh)) else {
             phase = .failed("Couldn't find this one right now.")
             return
         }
