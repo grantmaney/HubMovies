@@ -1,0 +1,48 @@
+name: iOS
+on:
+  push:
+    branches: [main]
+    paths: ['ios/**', '.github/workflows/ios.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: ios
+  cancel-in-progress: true
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - name: Tools
+        run: |
+          brew install xcodegen >/dev/null
+          mkdir -p out
+          xcodebuild -version | tee out/summary.txt
+          xcrun simctl list devices available | grep -E "iPhone|iPad" | head -20 >> out/summary.txt
+      - name: Generate project
+        run: cd ios && xcodegen generate
+      - name: Build for simulator
+        run: |
+          set -o pipefail
+          xcodebuild -project ios/Reaper.xcodeproj -scheme Reaper -sdk iphonesimulator \
+            -destination 'generic/platform=iOS Simulator' -derivedDataPath dd build CODE_SIGNING_ALLOWED=NO 2>&1 | tee build.log | tail -5
+      - name: Screenshot
+        run: |
+          DEV=$(xcrun simctl list devices available | grep -m1 "iPhone 16 Pro (" | grep -oE "[0-9A-F-]{36}")
+          xcrun simctl boot "$DEV"; xcrun simctl bootstatus "$DEV" -b
+          xcrun simctl install "$DEV" dd/Build/Products/Debug-iphonesimulator/Reaper.app
+          xcrun simctl launch "$DEV" com.grant.reaper; sleep 5
+          xcrun simctl io "$DEV" screenshot out/iphone.png
+      - name: Results
+        if: always()
+        run: |
+          grep -E "error:|warning: unre|BUILD (SUCCEEDED|FAILED)" build.log | head -60 >> out/summary.txt || true
+          echo "status: ${{ job.status }}" >> out/summary.txt
+          cp -r out /tmp/out
+          git config user.name ci; git config user.email ci@example.invalid
+          git switch --orphan ios-ci
+          git rm -rf . -q || true
+          cp -r /tmp/out/* .
+          git add -A; git commit -qm "iOS CI ${{ github.sha }}"; git push -f origin ios-ci
