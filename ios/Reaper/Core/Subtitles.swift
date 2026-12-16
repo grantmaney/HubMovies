@@ -11,7 +11,9 @@ enum Subtitles {
         guard !digits.isEmpty else { return nil }
         let tag = [digits, season.map { "s\($0)" }, episode.map { "e\($0)" }, cc ? "cc" : "en"].compactMap { $0 }.joined(separator: "-")
         if let c = cache[tag] { return c }
-        let path = season != nil && episode != nil ? "episode-\(episode!)/imdbid-\(digits)/season-\(season!)" : "imdbid-\(digits)"
+        // The site wants at least 7 digits (it redirects otherwise).
+        let id = String(repeating: "0", count: max(0, 7 - digits.count)) + digits
+        let path = season != nil && episode != nil ? "episode-\(episode!)/imdbid-\(id)/season-\(season!)" : "imdbid-\(id)"
         let data = await get("https://rest.opensubtitles.org/search/\(path)/sublanguageid-eng")
         guard let data, let list = try? JSONSerialization.jsonObject(with: data) as? [[String: Any]] else {
             PlayerModel.diag("subtitles search: \(data == nil ? "no answer" : "not a list")")
@@ -170,7 +172,11 @@ enum SegmentsAPI {
         req.setValue("Reaper/1.0", forHTTPHeaderField: "User-Agent")
         req.setValue("application/json", forHTTPHeaderField: "Accept")
         req.timeoutInterval = 10
-        guard let (d, r) = try? await URLSession.shared.data(for: req), (r as? HTTPURLResponse)?.statusCode == 200 else { return nil }
-        return try? JSONSerialization.jsonObject(with: d) as? [String: Any]
+        guard let (d, r) = try? await URLSession.shared.data(for: req) else { PlayerModel.diag("segments: request failed \(u.host ?? "")"); return nil }
+        let code = (r as? HTTPURLResponse)?.statusCode ?? 0
+        guard code == 200 else { PlayerModel.diag("segments: HTTP \(code) \(u.host ?? "")"); return nil }
+        let o = try? JSONSerialization.jsonObject(with: d) as? [String: Any]
+        PlayerModel.diag("segments: \(u.host ?? "") keys \(o?.keys.sorted().joined(separator: ",") ?? "none")")
+        return o
     }
 }

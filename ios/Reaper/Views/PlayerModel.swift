@@ -197,6 +197,7 @@ final class PlayerModel: NSObject, ObservableObject {
 
     /// True while a Chromecast plays the video (the phone's player is paused; times come from the TV).
     var casting = false
+    private var loggedCaption = false
 
     private func tick(_ t: Double) {
         guard t.isFinite, !casting else { return }
@@ -212,7 +213,9 @@ final class PlayerModel: NSObject, ObservableObject {
 
     private func update(_ t: Double) {
         time = t
-        caption = captionsOn && !cues.isEmpty ? Subtitles.at(cues, t) : nil
+        let shown = captionsOn && !cues.isEmpty ? Subtitles.at(cues, t) : nil
+        if shown != nil && caption == nil && !loggedCaption { loggedCaption = true; Self.diag("caption on screen at \(Int(t)) s") }
+        caption = shown
         // Skip intro / recap.
         if let r = segments.recap, r.contains(t), r.upperBound - t > 2 { skip = ("Skip recap", r.upperBound) }
         else if let i = segments.intro, i.contains(t), i.upperBound - t > 2 {
