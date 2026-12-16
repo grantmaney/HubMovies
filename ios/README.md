@@ -21,8 +21,9 @@ that runs out, so after this setup you don't plug in again.
    asks to install a Mail plug-in, follow its steps, then try again.
 5. On the phone: Settings › General › VPN & Device Management › your Apple ID › **Trust**.
 6. Settings › Privacy & Security › **Developer Mode** › On (the phone restarts; confirm On).
-7. AirDrop `Reaper.ipa` from the Mac to the phone (it lands in Files). Open **AltStore** › My Apps
-   › **+** › pick `Reaper.ipa`. Reaper appears on the Home Screen. Unplug the cable.
+7. On the Mac, drag `Reaper.ipa` into **iCloud Drive** in Finder's sidebar (AirDrop to yourself
+   can file it somewhere hard to find). On the phone: **AltStore** › My Apps › **+** › Browse ›
+   iCloud Drive › `Reaper.ipa`. Reaper appears on the Home Screen. Unplug the cable.
 
 Do steps 2–7 on the iPad too if you want it there.
 
@@ -33,7 +34,7 @@ Do steps 2–7 on the iPad too if you want it there.
   tap **Refresh All** once you're back on the home Wi-Fi.
 - If the days ever run out, Reaper won't open until it's refreshed; your settings, My List and
   the TV pairing stay.
-- **New Reaper version:** download the new `Reaper.ipa`, AirDrop it, and open it in AltStore
+- **New Reaper version:** download the new `Reaper.ipa`, put it in iCloud Drive, and open it in AltStore
   (My Apps › +). It replaces the old one and keeps your data.
 - A free Apple ID allows 3 sideloaded apps at once (AltStore counts as one).
 
