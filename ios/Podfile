@@ -3,7 +3,7 @@ use_frameworks!
 
 target 'Reaper' do
   # Chromecast (Google's free Cast SDK)
-  pod 'google-cast-sdk', '~> 4.8'
+  pod 'google-cast-sdk', '4.8.3'
 end
 
 post_install do |installer|
