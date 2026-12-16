@@ -45,10 +45,10 @@ struct RootView: View {
             tab = r.tab
             demoRoute = r.route
             demoReady = true
-            if Demo.screen == "player", let t = r.play {
+            if let p = r.play {
                 UserDefaults.standard.set("en", forKey: "captions")
                 try? await Task.sleep(nanoseconds: 500_000_000)
-                player.play(PlayItem(title: t, startMs: 30_000))
+                player.play(p)
             }
         }
     }
@@ -97,13 +97,15 @@ struct NavStack<Content: View>: View {
 /// saved TMDB answers, some sample progress, and the page to open.
 @MainActor
 enum Demo {
+    static let got = Title(id: 1399, mediaType: "tv", name: "Game of Thrones")
+
     static var screen: String {
         let a = ProcessInfo.processInfo.arguments
         guard let i = a.firstIndex(of: "-screen"), i + 1 < a.count else { return "home" }
         return a[i + 1]
     }
 
-    static func prepare() async -> (tab: Int, route: Route?, play: Title?) {
+    static func prepare() async -> (tab: Int, route: Route?, play: PlayItem?) {
         let shows = (try? await TMDB.trending("tv", window: "day")) ?? []
         let movies = (try? await TMDB.trending("movie", window: "day")) ?? []
         let lib = Library.shared
@@ -119,7 +121,10 @@ enum Demo {
         case "mylist": return (4, nil, nil)
         case "show": return (0, shows.first.map { .title($0) }, nil)
         case "movie": return (0, movies.first.map { .title($0) }, nil)
-        case "player": return (0, nil, movies.first)
+        case "player": return (0, nil, movies.first.map { PlayItem(title: $0, startMs: 30_000) })
+        // Game of Thrones S1 E1: captions (dialogue from 1:40) and Skip intro (7:26–9:05).
+        case "episode": return (0, nil, PlayItem(title: got, season: 1, episode: 1, episodeName: "Winter Is Coming", startMs: 100_000))
+        case "intro": return (0, nil, PlayItem(title: got, season: 1, episode: 1, episodeName: "Winter Is Coming", startMs: 452_000))
         default: return (0, nil, nil)
         }
     }

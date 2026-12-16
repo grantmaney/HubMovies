@@ -38,8 +38,8 @@ struct PlayerView: View {
         .statusBarHidden(!chrome)
         .persistentSystemOverlays(.hidden)
         .task { await model.start() }
-        .onAppear { showChrome() }
-        .onDisappear { model.stop() }
+        .onAppear { showChrome(); Orientation.set(.landscapeRight) }
+        .onDisappear { model.stop(); Orientation.set(.portrait) }
         .onChange(of: cast.connected) { _, on in if on { startCasting() } else if castStarted { stopCasting() } }
         .onChange(of: model.phase) { _, p in if p == .playing && cast.connected && !castStarted { startCasting() } }
         .sheet(item: $sendItem) { SendToTVSheet(item: $0) }
@@ -248,6 +248,17 @@ struct NextUpCard: View {
         .padding(16)
         .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 16))
         .environment(\.colorScheme, .dark)
+    }
+}
+
+/// iPhone: the player turns the screen sideways (and back when it closes). iPad stays as it is.
+@MainActor
+enum Orientation {
+    static func set(_ o: UIInterfaceOrientationMask) {
+        guard UIDevice.current.userInterfaceIdiom == .phone,
+              let scene = UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene }).first else { return }
+        scene.requestGeometryUpdate(.iOS(interfaceOrientations: o)) { _ in }
+        scene.keyWindow?.rootViewController?.setNeedsUpdateOfSupportedInterfaceOrientations()
     }
 }
 
