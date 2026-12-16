@@ -70,7 +70,10 @@ import com.grant.freestreaminghub.ui.components.SoundFx
 import com.grant.freestreaminghub.ui.theme.Hub
 
 
-private enum class Section(val title: String) { Playback("Playback"), About("About") }
+private enum class Section(val title: String) { Playback("Playback"), Phones("Phones & tablets"), About("About") }
+
+/** The sections this build has (pairing phones is a TV feature). */
+private val shownSections = Section.entries.filter { it != Section.Phones || com.grant.freestreaminghub.data.PhoneLink.supported }
 
 @Composable
 fun SettingsScreen(
@@ -80,7 +83,7 @@ fun SettingsScreen(
 ) {
     val playback by viewModel.playback.collectAsStateWithLifecycle()
     var section by rememberSaveable { mutableStateOf(Section.Playback) }
-    val menuItems = remember { Section.entries.associateWith { FocusRequester() } }
+    val menuItems = remember { shownSections.associateWith { FocusRequester() } }
 
     com.grant.freestreaminghub.ui.components.RailPage(com.grant.freestreaminghub.ui.components.Dest.Settings, onNavigate) {
     Row(modifier = Modifier.fillMaxSize()) {
@@ -107,6 +110,7 @@ fun SettingsScreen(
         ) { sec ->
             when (sec) {
                 Section.Playback -> PlaybackSettings(playback, viewModel::updatePlayback, Modifier.padding(start = 24.dp))
+                Section.Phones -> Phones()
                 Section.About -> About(onShowTour)
             }
         }
@@ -140,9 +144,10 @@ private fun SectionRail(current: Section, items: Map<Section, FocusRequester>, o
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         com.grant.freestreaminghub.ui.components.PageTitle("Settings", modifier = Modifier.padding(bottom = 22.dp))
-        Section.entries.forEach { s ->
+        shownSections.forEach { s ->
             val sub = when (s) {
                 Section.Playback -> "Quality, captions, episodes, display"
+                Section.Phones -> "Reaper on iPhone and iPad"
                 Section.About -> "Credits and version"
             }
             RailItem(
@@ -216,6 +221,51 @@ private fun About(onShowTour: () -> Unit) {
         androidx.compose.foundation.layout.Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
             com.grant.freestreaminghub.ui.components.SecondaryButton("Show the welcome tour", onShowTour)
             UpdateCheck()
+        }
+    }
+}
+
+/**
+ * Pairing Reaper for iPhone/iPad with this TV: a code shown while this page is open. A paired
+ * phone browses and plays by itself, and can send a title to this TV.
+ */
+@Composable
+private fun Phones() {
+    androidx.compose.runtime.DisposableEffect(Unit) {
+        com.grant.freestreaminghub.data.PhoneLink.startPairing()
+        onDispose { com.grant.freestreaminghub.data.PhoneLink.stopPairing() }
+    }
+    val code by com.grant.freestreaminghub.data.PhoneLink.pairCode.collectAsStateWithLifecycle()
+    val devices by com.grant.freestreaminghub.data.PhoneLink.devices.collectAsStateWithLifecycle(emptyList())
+    Column(
+        Modifier.padding(start = 24.dp, top = 40.dp, end = 48.dp).widthIn(max = 720.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Text("Phones & tablets", style = MaterialTheme.typography.headlineSmall)
+        Text(
+            "Open Reaper on your iPhone or iPad on the same Wi-Fi as this TV, choose this TV and type the code.",
+            style = MaterialTheme.typography.bodyMedium, color = Hub.TextDim,
+        )
+        Spacer(Modifier.height(10.dp))
+        Text(
+            code?.chunked(3)?.joinToString("  ") ?: "",
+            style = com.grant.freestreaminghub.ui.theme.Display.section.copy(fontSize = 64.sp, letterSpacing = 6.sp),
+            color = Hub.Violet,
+        )
+        Spacer(Modifier.height(10.dp))
+        Text(
+            "Once paired, the phone browses and plays on its own (and casts with AirPlay or Chromecast), and Send to TV plays a title here.",
+            style = MaterialTheme.typography.bodyMedium, color = Hub.TextFaint,
+        )
+        if (devices.isNotEmpty()) {
+            Spacer(Modifier.height(14.dp))
+            Text("Paired", style = MaterialTheme.typography.titleSmall, color = Hub.TextDim)
+            devices.forEach { d ->
+                androidx.compose.foundation.layout.Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                    Text(d, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.widthIn(min = 260.dp))
+                    com.grant.freestreaminghub.ui.components.SecondaryButton("Remove", { com.grant.freestreaminghub.data.PhoneLink.forget(d) })
+                }
+            }
         }
     }
 }

@@ -31,6 +31,8 @@ class HubApp : Application() {
         // Who watched last, before any screen reads Continue watching or My List (a tiny read).
         kotlinx.coroutines.runBlocking { library.loadActive() }
         SoundFx.init(this)
+        // Reaper for iPhone/iPad finds this TV on the Wi-Fi (pairing, Send to TV).
+        com.grant.freestreaminghub.data.PhoneLink.start(this)
         appScope.launch { settings.playback.collect { SoundFx.enabled = it.uiSounds } }
         // Data older builds kept (opened titles, apps started) is no longer used.
         appScope.launch { library.clearOldData() }

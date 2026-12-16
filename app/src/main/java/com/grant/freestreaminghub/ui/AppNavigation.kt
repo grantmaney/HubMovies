@@ -120,6 +120,20 @@ private fun ProfileNav(onSwitchProfile: () -> Unit) {
     // Remembers the back stack. The remote's Back button pops it automatically.
     val navController = rememberNavController()
 
+    // Send to TV from a paired phone: open the player for that title (also one that came in
+    // while the app was starting up).
+    androidx.compose.runtime.LaunchedEffect(Unit) {
+        fun open(r: com.grant.freestreaminghub.data.PlayRequest) {
+            navController.navigate(PlayerRoute(r.mediaType, r.id, r.season, r.episode, r.startMs)) {
+                // A player already open makes way for the new title.
+                popUpTo(HomeRoute) { inclusive = false }
+            }
+        }
+        com.grant.freestreaminghub.data.PhoneLink.take()?.let(::open)
+        com.grant.freestreaminghub.data.PhoneLink.playRequests.collect {
+            com.grant.freestreaminghub.data.PhoneLink.take()?.let(::open)
+        }
+    }
     NavHost(
         navController = navController,
         startDestination = HomeRoute,

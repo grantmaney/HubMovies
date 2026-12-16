@@ -98,6 +98,27 @@ class SettingsRepository(private val store: DataStore<Preferences>) {
 
     val embedOrigin: Flow<String?> = store.data.map { it[embedKey] }
 
+    private val phoneKeysKey = stringPreferencesKey("phone_keys")
+
+    /** Phones and tablets paired with this TV (name → key), for Send to TV. */
+    val phoneKeys: Flow<Map<String, String>> = store.data.map { prefs ->
+        prefs[phoneKeysKey]?.let { runCatching { kotlinx.serialization.json.Json.decodeFromString<Map<String, String>>(it) }.getOrNull() } ?: emptyMap()
+    }
+
+    suspend fun addPhoneKey(device: String, key: String) {
+        store.edit { prefs ->
+            val now = prefs[phoneKeysKey]?.let { runCatching { kotlinx.serialization.json.Json.decodeFromString<Map<String, String>>(it) }.getOrNull() } ?: emptyMap()
+            prefs[phoneKeysKey] = kotlinx.serialization.json.Json.encodeToString(now + (device to key))
+        }
+    }
+
+    suspend fun removePhoneKey(device: String) {
+        store.edit { prefs ->
+            val now = prefs[phoneKeysKey]?.let { runCatching { kotlinx.serialization.json.Json.decodeFromString<Map<String, String>>(it) }.getOrNull() } ?: emptyMap()
+            prefs[phoneKeysKey] = kotlinx.serialization.json.Json.encodeToString(now - device)
+        }
+    }
+
     suspend fun setEmbedOrigin(origin: String?) {
         store.edit { if (origin == null) it.remove(embedKey) else it[embedKey] = origin }
     }
