@@ -162,6 +162,7 @@ struct Shelf<Content: View>: View {
     }
 }
 
+@MainActor
 enum Metrics {
     static var isPad: Bool { UIDevice.current.userInterfaceIdiom == .pad }
     static var margin: CGFloat { isPad ? 32 : 18 }

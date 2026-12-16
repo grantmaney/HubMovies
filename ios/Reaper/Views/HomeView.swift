@@ -100,15 +100,19 @@ struct HeroCarousel: View {
         let h: CGFloat = Metrics.isPad ? 560 : 520
         TabView(selection: $index) {
             ForEach(Array(items.enumerated()), id: \.element.key) { i, t in
-                NavigationLink(value: Route.title(t)) {
-                    ZStack(alignment: .bottomLeading) {
-                        RemoteImage(url: Img.backdrop(t.backdropPath))
-                            .frame(maxWidth: .infinity, maxHeight: .infinity)
-                            .clipped()
-                        LinearGradient(stops: [.init(color: .clear, location: 0.25), .init(color: Hub.ink.opacity(0.75), location: 0.7), .init(color: Hub.ink, location: 1)],
-                                       startPoint: .top, endPoint: .bottom)
-                        LinearGradient(colors: [Hub.ink.opacity(0.5), .clear], startPoint: .top, endPoint: .init(x: 0.5, y: 0.25))
-                        VStack(alignment: .leading, spacing: 10) {
+                ZStack(alignment: .bottomLeading) {
+                    NavigationLink(value: Route.title(t)) {
+                        ZStack {
+                            RemoteImage(url: Img.backdrop(t.backdropPath))
+                                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                                .clipped()
+                            LinearGradient(stops: [.init(color: .clear, location: 0.25), .init(color: Hub.ink.opacity(0.75), location: 0.7), .init(color: Hub.ink, location: 1)],
+                                           startPoint: .top, endPoint: .bottom)
+                            LinearGradient(colors: [Hub.ink.opacity(0.5), .clear], startPoint: .top, endPoint: .init(x: 0.5, y: 0.25))
+                        }
+                    }
+                    .buttonStyle(.plain)
+                    VStack(alignment: .leading, spacing: 10) {
                             TitleArt(title: t, height: Metrics.isPad ? 96 : 72, fontSize: 42)
                             HStack(spacing: 8) {
                                 if let y = t.year { Text(y) }
@@ -128,10 +132,8 @@ struct HeroCarousel: View {
                             }
                             .padding(.top, 4)
                         }
-                        .padding(.horizontal, Metrics.margin).padding(.bottom, 34)
-                    }
+                    .padding(.horizontal, Metrics.margin).padding(.bottom, 34)
                 }
-                .buttonStyle(.plain)
                 .tag(i)
             }
         }

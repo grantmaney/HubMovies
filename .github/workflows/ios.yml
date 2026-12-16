@@ -22,7 +22,7 @@ jobs:
           xcodebuild -version | tee out/summary.txt
       - name: Generate project
         run: |
-          cd ios && xcodegen generate && pod install 2>&1 | tail -3
+          cd ios && xcodegen generate && pod install > pod.log 2>&1; tail -3 pod.log
       - name: Build for simulator
         run: |
           set -o pipefail
@@ -58,6 +58,8 @@ jobs:
         if: always()
         run: |
           grep -E "error:|BUILD (SUCCEEDED|FAILED)" build.log build-device.log 2>/dev/null | head -60 >> out/summary.txt || true
+          grep -E -A3 "^ld: |Undefined symbol|building for|ld: warning|was built for" build.log build-device.log 2>/dev/null | head -40 >> out/summary.txt || true
+          grep -E "Installing|Pod installation" ios/pod.log 2>/dev/null >> out/summary.txt || true
           echo "status: ${{ job.status }}" >> out/summary.txt
           echo "sha: ${{ github.sha }}" >> out/summary.txt
           rm -rf /tmp/out && cp -r out /tmp/out

@@ -195,9 +195,9 @@ struct CastRemote: View {
                 .clipShape(RoundedRectangle(cornerRadius: 12))
             Label("Playing on \(cast.deviceName ?? "Chromecast")", systemImage: "tv.and.mediabox").font(.body(16, .semibold)).foregroundStyle(Hub.amber)
             VStack(spacing: 6) {
-                Slider(value: Binding(get: { scrub ?? cast.position }, set: { scrub = $0 }), in: 0...max(1, cast.duration)) { editing in
+                Slider(value: Binding(get: { scrub ?? cast.position }, set: { scrub = $0 }), in: 0...max(1, cast.duration), onEditingChanged: { editing in
                     if !editing, let s = scrub { cast.seek(to: s); scrub = nil }
-                }
+                })
                 HStack {
                     Text(clock(scrub ?? cast.position)); Spacer(); Text("-" + clock(max(0, cast.duration - (scrub ?? cast.position))))
                 }

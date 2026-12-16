@@ -257,7 +257,9 @@ final class PlayerModel: NSObject, ObservableObject {
 
     // MARK: Controls
 
-    func togglePlay() { isPlaying ? player.pause() : { player.play(); player.rate = speed }() }
+    func togglePlay() {
+        if isPlaying { player.pause() } else { player.play(); player.rate = speed }
+    }
 
     func seek(to t: Double) {
         if casting { Cast.shared.seek(to: t); return }
