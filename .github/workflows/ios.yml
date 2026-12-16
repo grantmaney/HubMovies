@@ -2,7 +2,7 @@ name: iOS
 on:
   push:
     branches: [main]
-    paths: ['ios/**', '.github/workflows/ios.yml']
+    paths: ['ios/**', '!ios/README.md', '.github/workflows/ios.yml']
   workflow_dispatch:
 permissions:
   contents: write
@@ -56,7 +56,7 @@ jobs:
           (cd ipa && zip -qry ../out/Reaper.ipa Payload)
           ls -la out/Reaper.ipa
       - name: Results
-        if: always()
+        if: ${{ !cancelled() }}
         run: |
           grep -E "error:|BUILD (SUCCEEDED|FAILED)" build.log build-device.log 2>/dev/null | head -60 >> out/summary.txt || true
           grep -E -A3 "^ld: |Undefined symbol|building for|ld: warning|was built for" build.log build-device.log 2>/dev/null | head -40 >> out/summary.txt || true
