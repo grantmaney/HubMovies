@@ -93,6 +93,13 @@ private class ExoVideoPlayer(
     soundSyncMs: Int,
 ) : VideoPlayer {
     override var listener: VideoPlayer.Listener? = null
+        set(value) {
+            field = value
+            // A video that couldn't even start is reported once the screen is listening.
+            startError?.let { err -> startError = null; value?.onError(err) }
+        }
+    /** Set when the video couldn't be loaded at all (e.g. a stream format the app can't play). */
+    private var startError: String? = null
     private var syncMs = soundSyncMs
     private var speed = 1f
     /** Tunneling failed once on this video; it stays off. */
@@ -123,10 +130,16 @@ private class ExoVideoPlayer(
             .build()
         applySync()
         exo.addListener(events)
-        exo.setMediaItem(media)
-        if (now.startMs > 0) exo.seekTo(now.startMs)
-        exo.prepare()
-        exo.playWhenReady = true
+        // A stream the player can't load shows the player's error (which tries the next quality
+        // or finds the video again) instead of closing the app.
+        try {
+            exo.setMediaItem(media)
+            if (now.startMs > 0) exo.seekTo(now.startMs)
+            exo.prepare()
+            exo.playWhenReady = true
+        } catch (e: RuntimeException) {
+            startError = "ERROR_CODE_PARSING_MANIFEST_UNSUPPORTED"
+        }
     }
 
     /**

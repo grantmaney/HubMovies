@@ -35,8 +35,8 @@ android {
         targetSdk = 37
         // Raise versionCode for every build that goes on a TV: in-app updates compare it, and
         // Google TV's home screen caches an app's name and banner per versionCode.
-        versionCode = 5
-        versionName = "1.3.1"
+        versionCode = 6
+        versionName = "1.3.2"
 
         // Generates BuildConfig.TMDB_READ_TOKEN at build time.
         // The generated file lives under app/build/, which is git-ignored.
@@ -100,6 +100,7 @@ dependencies {
     implementation(libs.androidx.media3.exoplayer)
     implementation(libs.androidx.media3.ui)
     implementation(libs.androidx.media3.exoplayer.hls)   // HLS (.m3u8) streams
+    implementation(libs.androidx.media3.exoplayer.dash)  // DASH (.mpd) streams: some episodes come this way
     implementation(libs.androidx.webkit)                 // hidden browser that finds a title's stream
     implementation(libs.retrofit)
     implementation(libs.retrofit.converter.kotlinx.serialization)
