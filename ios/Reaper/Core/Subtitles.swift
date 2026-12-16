@@ -12,8 +12,12 @@ enum Subtitles {
         let tag = [digits, season.map { "s\($0)" }, episode.map { "e\($0)" }, cc ? "cc" : "en"].compactMap { $0 }.joined(separator: "-")
         if let c = cache[tag] { return c }
         let path = season != nil && episode != nil ? "episode-\(episode!)/imdbid-\(digits)/season-\(season!)" : "imdbid-\(digits)"
-        guard let data = await get("https://rest.opensubtitles.org/search/\(path)/sublanguageid-eng"),
-              let list = try? JSONSerialization.jsonObject(with: data) as? [[String: Any]] else { return nil }
+        let data = await get("https://rest.opensubtitles.org/search/\(path)/sublanguageid-eng")
+        guard let data, let list = try? JSONSerialization.jsonObject(with: data) as? [[String: Any]] else {
+            PlayerModel.diag("subtitles search: \(data == nil ? "no answer" : "not a list")")
+            return nil
+        }
+        PlayerModel.diag("subtitles search: \(list.count) results")
         var results = list.filter { ($0["SubFormat"] as? String)?.lowercased() == "srt" && !(($0["SubDownloadLink"] as? String) ?? "").isEmpty }
         if let rt = runtimeMin, rt > 0 {
             let fits = results.filter { r in
@@ -36,6 +40,7 @@ enum Subtitles {
             let enc = String.Encoding.from(name: r["SubEncoding"] as? String)
             guard let text = String(data: bytes, encoding: enc) ?? String(data: bytes, encoding: .isoLatin1) else { continue }
             let cues = parseSrt(text)
+            PlayerModel.diag("subtitle file: \(raw.count) bytes, \(cues.count) cues")
             if cues.count >= 20 { cache[tag] = cues; return cues }
         }
         return nil
@@ -47,7 +52,8 @@ enum Subtitles {
         req.setValue("TemporaryUserAgent", forHTTPHeaderField: "User-Agent")
         req.setValue("TemporaryUserAgent", forHTTPHeaderField: "X-User-Agent")
         req.timeoutInterval = 15
-        guard let (d, r) = try? await URLSession.shared.data(for: req), (r as? HTTPURLResponse)?.statusCode == 200 else { return nil }
+        guard let (d, r) = try? await URLSession.shared.data(for: req) else { PlayerModel.diag("subtitles: request failed"); return nil }
+        guard (r as? HTTPURLResponse)?.statusCode == 200 else { PlayerModel.diag("subtitles: HTTP \((r as? HTTPURLResponse)?.statusCode ?? 0)"); return nil }
         return d
     }
 

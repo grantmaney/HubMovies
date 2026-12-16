@@ -38,11 +38,11 @@ jobs:
             xcrun simctl install "$DEV" "$APP"
             for s in $3; do
               xcrun simctl launch --terminate-running-process "$DEV" com.grant.reaper -demo -screen "$s" >/dev/null
-              sleep 9
+              sleep 14
               xcrun simctl io "$DEV" screenshot "out/$2-$s.png" >/dev/null
               if [ "$s" = player ] || [ "$s" = episode ]; then sleep 12; xcrun simctl io "$DEV" screenshot "out/$2-$s-2.png" >/dev/null; fi
             done
-            xcrun simctl spawn "$DEV" log show --last 3m --predicate 'process == "Reaper"' --style compact 2>/dev/null | grep -iE "error|fault|crash" | head -20 > "out/$2-log.txt" || true
+            xcrun simctl spawn "$DEV" log show --last 10m --predicate 'process == "Reaper"' --style compact 2>/dev/null | grep -E "ReaperDiag|Terminating|crash|EXC_" | head -40 > "out/$2-log.txt" || true
             xcrun simctl shutdown "$DEV"
           }
           shoot "iPhone 16 Pro" iphone "home movies search show movie mylist pairing settings player episode intro"

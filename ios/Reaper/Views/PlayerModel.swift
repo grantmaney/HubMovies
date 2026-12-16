@@ -146,10 +146,20 @@ final class PlayerModel: NSObject, ObservableObject {
 
     private func loadExtras() async {
         let imdb = detail?.imdb
-        if captionsOn, let imdb { await loadCaptions(imdb) }
+        Self.diag("extras: imdb \(imdb != nil), captions \(captionsOn)")
+        async let caps: Void = captionsOn && imdb != nil ? loadCaptions(imdb!) : ()
         if let s = item.season, let e = item.episode {
-            segments = await SegmentsAPI.load(tmdbId: title.id, imdb: imdb, season: s, episode: e)
+            let seg = await SegmentsAPI.load(tmdbId: title.id, imdb: imdb, season: s, episode: e)
+            segments = seg
+            Self.diag("segments: intro \(seg.intro.map { "\(Int($0.lowerBound))-\(Int($0.upperBound))" } ?? "none"), credits \(seg.creditsStart.map { Int($0) } ?? -1)")
         }
+        await caps
+        Self.diag("captions: \(cues.count) cues")
+    }
+
+    /// Demo-mode (CI) progress lines: counts and times only.
+    nonisolated static func diag(_ s: String) {
+        if ProcessInfo.processInfo.arguments.contains("-demo") { NSLog("ReaperDiag %@", s) }
     }
 
     private func loadCaptions(_ imdb: String) async {
