@@ -102,7 +102,7 @@ Done 2026-12-10 (all steps). Steps: 10.1 type/colors/icons/cards/rail · 10.2 sh
 ## Status (update after every session)
 - **2026-10-08: split.** This project is now **Hub Movies** (movies & TV only; sports code removed: Sports/Game pages, live streams, Multi-View, betting, teams, feed sync script). Sports continues as Hub Sports in `C:\Dev\projects\FreeStreamingHub`. Not on the TV; local git only; Grant copies `local.properties` in. Entries below are history from before the split.
 - **Current phase:** Phase 10 redesign ("Marquee") done 2026-12-10 and installed on the TV (release build). In-app playback for everything (2026-12-09) unchanged.
-- **Next step:** Grant tries the new design on the TV (check list below) and says what to change. Still open from before: sound sync / fast-forward / auto-matched subtitles checks, smoothness on the real TV, the Windows app in a real window.
+- **Next step:** Grant installs the iPhone/iPad app (ios/README.md: Reaper.ipa from the ios-ci branch, Sideloadly), pairs it in TV Settings › Phones & tablets, and tries Play, AirPlay, Chromecast and Send to TV. Still open from before: the caption check after Skip intro on the TV (1.3.3 guard), sound sync / fast-forward / subtitle checks, the Windows app in a real window.
 - **Done (latest first):**
   - iPhone/iPad app + Phones & tablets (2026-12-16/17, TV **1.3.4 / versionCode 8** on the TV + Windows app, not published):
     - TV: Settings › Phones & tablets shows a 6-digit code; the phone pairs over the Wi-Fi (Bonjour _reaper._tcp, data/PhoneLink.kt, port 47821) and receives the TMDB token + stream site once (kept in the phone's Keychain; never in the repo or CI). Send to TV: the phone posts a title (+ episode, start time) with its key; plays at once if Reaper is on screen, else when Reaper is next opened (Android blocks background starts). Checked on the emulator (pair, wrong key refused, send on screen and in background, release build)
@@ -207,6 +207,7 @@ Done 2026-12-10 (all steps). Steps: 10.1 type/colors/icons/cards/rail · 10.2 sh
 - **Optional keys:**
   - STREAM_FEED_URL: the stream site's home page (https://); needed for Play (built into the app as STREAM_SITE_URL; never printed)
 - **Open issues:**
+  - iOS app (2026-12-17): checked only in the cloud simulator (every page; the player streams Apple's test video through StreamProxy). Not yet tried on a real iPhone: finding the site's videos with WKWebView, AirPlay, Chromecast, pairing with the TV and Send to TV need Grant's phone. The free Apple ID install expires every 7 days (re-run Sideloadly). Cast SDK pinned to 4.8.3 (4.8.6 needs Xcode 26)
   - Windows app can't find videos (2026-12-16): the stream site's video-list request answers 403 to the PC's headless browser (the TV's WebView is fine). Disguising the headless browser was blocked by Claude's permission check (bot-detection evasion), so it stays as is; the Windows app still browses, but Play won't find streams
   - The stream site can change its player; if Play stops finding streams, the hook in StreamPage.kt (JSON.parse catch) or the player address learning in Streams.kt needs a look. Links expire ~6 h (finds are cached 4 h)
   - Holding a key can't be simulated on the emulator (adb sends separate taps); trick play was checked with the ⏩ media key there and a real hold in the Windows app
