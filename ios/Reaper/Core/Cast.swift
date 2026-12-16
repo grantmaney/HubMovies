@@ -53,9 +53,8 @@ final class Cast: NSObject, ObservableObject {
         b.hlsVideoSegmentFormat = .FMP4
         b.metadata = meta
         var active: [NSNumber]?
-        if let subtitles {
-            let track = GCKMediaTrack(identifier: 1, contentIdentifier: subtitles.absoluteString, contentType: "text/vtt",
-                                      type: .text, textSubtype: .subtitles, name: "English", languageCode: "en", customData: nil)
+        if let subtitles, let track = GCKMediaTrack(identifier: 1, contentIdentifier: subtitles.absoluteString, contentType: "text/vtt",
+                                      type: .text, textSubtype: .subtitles, name: "English", languageCode: "en", customData: nil) {
             b.mediaTracks = [track]
             active = [1]
             let style = GCKMediaTextTrackStyle.createDefault()
