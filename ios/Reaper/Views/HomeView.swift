@@ -10,7 +10,17 @@ final class HomeModel: ObservableObject {
     @Published var popularShows: [Title] = []
     @Published var topRated: [Title] = []
     @Published var failed = false
+    @Published var picks: (from: Title, items: [Title])?
     private var loaded = false
+
+    /// "Because you watched": TMDB's picks for the latest title in Continue watching.
+    func loadPicks() async {
+        guard let last = Library.shared.continueWatching.first?.title else { picks = nil; return }
+        if picks?.from.key == last.key { return }
+        let recs = (try? await TMDB.detail(last.kind, last.id))?.recommendations?.results ?? []
+        let items = recs.filter { $0.posterPath != nil }.map { t -> Title in var t = t; if t.mediaType == nil { t.mediaType = last.kind }; return t }
+        picks = items.isEmpty ? nil : (last, Array(items.prefix(20)))
+    }
 
     func load(force: Bool = false) async {
         if loaded && !force { return }
@@ -54,6 +64,7 @@ struct HomeView: View {
                         }
                     }
                 }
+                if let p = model.picks { PosterShelf(title: "Because you watched \(p.from.displayTitle)", items: p.items) }
                 PosterShelf(title: "Top 10 shows in the U.S. today", items: model.top10Shows, ranked: true)
                 PosterShelf(title: "Top 10 movies in the U.S. today", items: model.top10Movies, ranked: true)
                 PosterShelf(title: "Trending this week", items: model.trending)
@@ -84,9 +95,11 @@ struct HomeView: View {
         .sheet(isPresented: $showSettings) { SettingsView() }
         .task {
             await model.load()
+            await model.loadPicks()
             if AppState.shared.demo && Demo.screen == "settings" { showSettings = true }
         }
         .refreshable { await model.load(force: true) }
+        .onChange(of: library.continueWatching.first?.title.key) { _, _ in Task { await model.loadPicks() } }
     }
 }
 
