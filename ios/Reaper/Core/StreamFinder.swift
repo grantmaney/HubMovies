@@ -141,7 +141,8 @@ final class StreamFinder: NSObject, WKScriptMessageHandler, WKNavigationDelegate
         cfg.userContentController = ucc
         cfg.preferences.javaScriptCanOpenWindowsAutomatically = false
         let w = WKWebView(frame: CGRect(x: 0, y: 0, width: 2, height: 2), configuration: cfg)
-        w.customUserAgent = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1"
+        // The desktop page, as the TV gets (its player is the one Reaper knows).
+        w.customUserAgent = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15"
         w.navigationDelegate = self
         w.uiDelegate = self
         w.alpha = 0.01

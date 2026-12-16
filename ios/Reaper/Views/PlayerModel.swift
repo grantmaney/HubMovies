@@ -91,7 +91,9 @@ final class PlayerModel: NSObject, ObservableObject {
         let demoStream = AppState.shared.demo ? FoundStream(sources: [StreamSource(height: 1080, url: URL(string:
             "https://devstreaming-cdn.apple.com/videos/streaming/examples/img_bipbop_adv_example_fmp4/master.m3u8")!)],
             referer: "https://example.com/", foundAt: Date()) : nil
-        guard let f = demoStream ?? (await StreamFinder.shared.find(target, fresh: fresh)) else {
+        var finding = demoStream
+        if finding == nil { finding = await StreamFinder.shared.find(target, fresh: fresh) }
+        guard let f = finding else {
             phase = .failed("Couldn't find this one right now.")
             return
         }

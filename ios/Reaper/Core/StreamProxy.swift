@@ -25,7 +25,7 @@ final class StreamProxy: @unchecked Sendable {
         c.timeoutIntervalForRequest = 15
         return URLSession(configuration: c)
     }()
-    private let ua = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1"
+    private let ua = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15"
 
     func start() {
         guard listener == nil else { return }
@@ -140,7 +140,6 @@ final class StreamProxy: @unchecked Sendable {
             .dropFirst(5).trimmingCharacters(in: .whitespaces) ?? "127.0.0.1:\(port)"
         var req = URLRequest(url: upstream)
         req.setValue(session.referer, forHTTPHeaderField: "Referer")
-        if let o = URL(string: session.referer), let s = o.scheme, let h = o.host { req.setValue("\(s)://\(h)", forHTTPHeaderField: "Origin") }
         req.setValue(ua, forHTTPHeaderField: "User-Agent")
         guard let (data, resp) = try? await http.data(for: req), let code = (resp as? HTTPURLResponse)?.statusCode, code == 200 else {
             return send(c, 502, type: "text/plain", body: Data())
