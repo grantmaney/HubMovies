@@ -2,6 +2,13 @@ import AVFoundation
 import SwiftUI
 
 final class AppDelegate: NSObject, UIApplicationDelegate {
+    /// Which ways the screen may turn (the iPhone player locks it sideways).
+    static var orientations: UIInterfaceOrientationMask = .allButUpsideDown
+
+    func application(_ application: UIApplication, supportedInterfaceOrientationsFor window: UIWindow?) -> UIInterfaceOrientationMask {
+        UIDevice.current.userInterfaceIdiom == .pad ? .all : Self.orientations
+    }
+
     func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
         // Sound keeps playing with the silent switch on, in Picture in Picture and over AirPlay.
         try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .moviePlayback, policy: .longFormVideo, options: [])

@@ -38,8 +38,8 @@ struct PlayerView: View {
         .statusBarHidden(!chrome)
         .persistentSystemOverlays(.hidden)
         .task { await model.start() }
-        .onAppear { showChrome(); Orientation.set(.landscapeRight) }
-        .onDisappear { model.stop(); Orientation.set(.portrait) }
+        .onAppear { showChrome(); Orientation.set(.landscape) }
+        .onDisappear { model.stop(); Orientation.set(.allButUpsideDown) }
         .onChange(of: cast.connected) { _, on in if on { startCasting() } else if castStarted { stopCasting() } }
         .onChange(of: model.phase) { _, p in if p == .playing && cast.connected && !castStarted { startCasting() } }
         .sheet(item: $sendItem) { SendToTVSheet(item: $0) }
@@ -257,7 +257,8 @@ enum Orientation {
     static func set(_ o: UIInterfaceOrientationMask) {
         guard UIDevice.current.userInterfaceIdiom == .phone,
               let scene = UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene }).first else { return }
-        scene.requestGeometryUpdate(.iOS(interfaceOrientations: o)) { _ in }
+        AppDelegate.orientations = o
+        scene.requestGeometryUpdate(.iOS(interfaceOrientations: o == .landscape ? .landscapeRight : .portrait)) { _ in }
         scene.keyWindow?.rootViewController?.setNeedsUpdateOfSupportedInterfaceOrientations()
     }
 }
