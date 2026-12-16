@@ -29,16 +29,25 @@ struct RemoteImage: View {
     var contentMode: ContentMode = .fill
     @State private var image: UIImage?
 
-    var body: some View {
-        ZStack {
-            if let image {
-                Image(uiImage: image).resizable().aspectRatio(contentMode: contentMode)
-                    .transition(.opacity)
-            } else {
-                Rectangle().fill(Hub.surface)
-            }
+    /// Fill: takes exactly the space it's given and crops (a wide picture never widens the page).
+    @ViewBuilder private var content: some View {
+        if contentMode == .fill {
+            Rectangle().fill(Hub.surface)
+                .overlay {
+                    if let image {
+                        Image(uiImage: image).resizable().aspectRatio(contentMode: .fill).transition(.opacity)
+                    }
+                }
+                .clipped()
+        } else if let image {
+            Image(uiImage: image).resizable().aspectRatio(contentMode: .fit).transition(.opacity)
+        } else {
+            Color.clear
         }
-        .task(id: url) {
+    }
+
+    var body: some View {
+        content.task(id: url) {
             guard let url else { image = nil; return }
             if let c = ImageCache.shared.cached(url) { image = c; return }
             let loaded = await ImageCache.shared.load(url)

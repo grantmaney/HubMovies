@@ -63,7 +63,6 @@ struct CatalogView: View {
             .padding(.vertical, 12)
         }
         .navigationTitle(kind == "tv" ? "Shows" : "Movies")
-        .toolbarBackground(Hub.ink, for: .navigationBar)
         .task { await model.load() }
     }
 }
