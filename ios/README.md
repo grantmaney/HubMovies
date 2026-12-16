@@ -3,24 +3,43 @@
 A native iPhone/iPad app (SwiftUI, iOS 17+): browse, search, My List, Continue watching, and
 play every title on the phone, with AirPlay, Chromecast and **Send to TV** (plays it on Reaper on
 the TV). It's built for free on GitHub's Macs (`.github/workflows/ios.yml`) and installed with
-your free Apple ID through Sideloadly.
+your free Apple ID through **AltStore**, which keeps it signed over Wi-Fi from your Mac.
 
 ## Get the app file
-1. GitHub → grantmaney/Reaper → branch **ios-ci** → `Reaper.ipa` → Download (rebuilt on every
-   iOS change; `iphone-*.png` / `ipad-*.png` there are screenshots from that build).
+1. On the Mac: GitHub → grantmaney/Reaper → branch **ios-ci** → `Reaper.ipa` → Download (rebuilt
+   on every iOS change; `iphone-*.png` / `ipad-*.png` there are screenshots from that build).
 
-## Install it (once, then every 7 days)
-A free Apple ID signs apps for 7 days. After that the app won't open until it's installed again
-(your saved data stays).
-1. On the PC, install **iTunes** and **iCloud** from apple.com (not the Microsoft Store versions),
-   then **Sideloadly** from sideloadly.io.
+## Install it (once, with a cable)
+A free Apple ID only signs apps for 7 days. AltStore re-signs Reaper by itself over Wi-Fi before
+that runs out, so after this setup you don't plug in again.
+1. Download **AltServer for macOS** from altstore.io, move AltServer to Applications and open it.
+   It lives in the menu bar: click its icon › turn on **Launch at Login**.
 2. Connect the iPhone/iPad with a cable, unlock it, tap **Trust**.
-3. Open Sideloadly, drag `Reaper.ipa` in, type your Apple ID, press **Start** (it asks for the
-   password; use an app-specific password if you have two-factor sign-in prompts).
-4. On the phone: Settings › General › VPN & Device Management › your Apple ID › **Trust**.
-5. iOS 16+: Settings › Privacy & Security › **Developer Mode** › On (the phone restarts).
-6. Every 7 days: run Sideloadly again with the same file (or turn on its automatic refresh on
-   Wi-Fi with the PC on).
+3. In Finder, click the iPhone in the sidebar › turn on **Show this iPhone when on Wi-Fi** ›
+   Apply. (This is what lets the Mac reach the phone without the cable later.)
+4. AltServer menu › **Install AltStore** › your iPhone › type your Apple ID and password. If it
+   asks to install a Mail plug-in, follow its steps, then try again.
+5. On the phone: Settings › General › VPN & Device Management › your Apple ID › **Trust**.
+6. Settings › Privacy & Security › **Developer Mode** › On (the phone restarts; confirm On).
+7. AirDrop `Reaper.ipa` from the Mac to the phone (it lands in Files). Open **AltStore** › My Apps
+   › **+** › pick `Reaper.ipa`. Reaper appears on the Home Screen. Unplug the cable.
+
+Do steps 2–7 on the iPad too if you want it there.
+
+## Keeping it working (no cable)
+- AltStore refreshes Reaper in the background whenever the phone and the Mac are on the same
+  Wi-Fi, the Mac is awake and AltServer is running.
+- AltStore › My Apps shows the days left. If it's getting low (you've been away from home),
+  tap **Refresh All** once you're back on the home Wi-Fi.
+- If the days ever run out, Reaper won't open until it's refreshed; your settings, My List and
+  the TV pairing stay.
+- **New Reaper version:** download the new `Reaper.ipa`, AirDrop it, and open it in AltStore
+  (My Apps › +). It replaces the old one and keeps your data.
+- A free Apple ID allows 3 sideloaded apps at once (AltStore counts as one).
+
+Other ways, if you ever need them: **SideStore** (refreshes on the phone with no Mac at all, after
+a one-time pairing file from the computer; sidestore.io), **Sideloadly** (Mac/PC, manual every
+7 days), or open the project in **Xcode** on the Mac and run it on the phone (also 7 days).
 
 ## First start: pair with the TV
 The phone gets what it needs from the TV once, so no keys are stored anywhere else.
