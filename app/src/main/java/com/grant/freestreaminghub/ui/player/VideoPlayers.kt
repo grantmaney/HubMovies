@@ -168,7 +168,38 @@ private class ExoVideoPlayer(
     override val isPlaying get() = exo.isPlaying
     override fun play() = exo.play()
     override fun pause() = exo.pause()
-    override fun seekTo(positionMs: Long) = exo.seekTo(positionMs)
+    override fun seekTo(positionMs: Long) {
+        lastSeekAt = android.os.SystemClock.elapsedRealtime()
+        clockStrikes = 0
+        exo.seekTo(positionMs)
+    }
+
+    private var lastSeekAt = 0L
+    private var clockStrikes = 0
+
+    /**
+     * With tunneled playback the TV's video chip keeps picture and sound together, and the
+     * position it reports back can go wrong after a jump (Skip intro, skipping ahead) on some
+     * TVs, which throws the captions off. The sound being handed over says where the video
+     * really is (just ahead of what's heard): if the reported position stays more than a few
+     * seconds away from it, this video goes back to the normal clock from the right place.
+     */
+    override fun checkClock() {
+        val s = sink ?: return
+        if (!tunneled() || !exo.isPlaying) { clockStrikes = 0; return }
+        val now = android.os.SystemClock.elapsedRealtime()
+        val fed = s.lastMediaMs
+        if (fed < 0 || now - lastSeekAt < 3_000 || now - s.lastFedAt > 1_500) return
+        val gap = exo.currentPosition - fed
+        clockStrikes = if (gap > 2_500 || gap < -6_000) clockStrikes + 1 else 0
+        if (clockStrikes >= 20) { // ~2 s of a steady mismatch (checked 10 times a second)
+            android.util.Log.i("Reaper", "Player clock off by $gap ms after a jump: leaving tunneled playback")
+            tunnelingBroken = true
+            clockStrikes = 0
+            applySync()
+            seekTo((fed - 1_000).coerceAtLeast(0))
+        }
+    }
     override fun setSpeed(speed: Float) {
         this.speed = speed
         exo.setPlaybackSpeed(speed)
@@ -193,6 +224,15 @@ private class HubAudioSink(sink: AudioSink, private val speech: SpeechTrack) : F
     private var rate = 0
     private var streamOffsetUs = 0L
     private var lastFedUs = Long.MIN_VALUE
+    /** Video time (ms) of the latest sound handed to the TV, and when (elapsedRealtime). */
+    @Volatile var lastMediaMs = -1L
+    @Volatile var lastFedAt = 0L
+
+    override fun flush() {
+        lastMediaMs = -1L
+        lastFedUs = Long.MIN_VALUE
+        super.flush()
+    }
 
     override fun configure(config: AudioSink.AudioSinkConfig) {
         val f = config.format
@@ -209,9 +249,11 @@ private class HubAudioSink(sink: AudioSink, private val speech: SpeechTrack) : F
 
     override fun handleBuffer(buffer: ByteBuffer, presentationTimeUs: Long, encodedAccessUnitCount: Int): Boolean {
         // The same block comes back until it's all written; share it once.
-        if (pcm16 && presentationTimeUs != lastFedUs) {
+        if (presentationTimeUs != lastFedUs) {
             lastFedUs = presentationTimeUs
-            runCatching { speech.feedPcm16(buffer, presentationTimeUs - streamOffsetUs, channels, rate) }
+            lastMediaMs = (presentationTimeUs - streamOffsetUs) / 1000
+            lastFedAt = android.os.SystemClock.elapsedRealtime()
+            if (pcm16) runCatching { speech.feedPcm16(buffer, presentationTimeUs - streamOffsetUs, channels, rate) }
         }
         return super.handleBuffer(buffer, presentationTimeUs, encodedAccessUnitCount)
     }

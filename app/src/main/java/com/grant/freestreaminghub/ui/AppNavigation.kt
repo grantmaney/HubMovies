@@ -43,9 +43,15 @@ object HomeRoute
 @Serializable
 object SearchRoute
 
-/** The Movies or Shows page ([kind] is a [Kind] name). */
+/**
+ * The Movies and Shows pages. Two routes, not one with a kind: the side rail saves and restores
+ * pages by route, so a shared route made Shows reopen Movies (or do nothing) and vice versa.
+ */
 @Serializable
-data class CatalogRoute(val kind: String)
+object MoviesRoute
+
+@Serializable
+object ShowsRoute
 
 /** "See all": every title of a kind, optionally one genre, in a sort order (enum names). */
 @Serializable
@@ -135,8 +141,8 @@ private fun ProfileNav(onSwitchProfile: () -> Unit) {
             } else {
                 val route: Any = when (d) {
                     Dest.Search -> SearchRoute
-                    Dest.Movies -> CatalogRoute(Kind.Movies.name)
-                    Dest.Shows -> CatalogRoute(Kind.Shows.name)
+                    Dest.Movies -> MoviesRoute
+                    Dest.Shows -> ShowsRoute
                     Dest.MyList -> MyListRoute
                     Dest.Settings -> SettingsRoute
                     Dest.Home, Dest.Profile -> HomeRoute
@@ -158,9 +164,11 @@ private fun ProfileNav(onSwitchProfile: () -> Unit) {
         composable<SearchRoute> {
             SearchScreen(onItemClick = openDetail, onNavigate = go)
         }
-        composable<CatalogRoute> { entry ->
-            val kind = Kind.valueOf(entry.toRoute<CatalogRoute>().kind)
-            CatalogScreen(kind, onItemClick = openDetail, onSeeAll = seeAll, onNavigate = go)
+        composable<MoviesRoute> {
+            CatalogScreen(Kind.Movies, onItemClick = openDetail, onSeeAll = seeAll, onNavigate = go)
+        }
+        composable<ShowsRoute> {
+            CatalogScreen(Kind.Shows, onItemClick = openDetail, onSeeAll = seeAll, onNavigate = go)
         }
         composable<BrowseRoute> { entry ->
             val r = entry.toRoute<BrowseRoute>()

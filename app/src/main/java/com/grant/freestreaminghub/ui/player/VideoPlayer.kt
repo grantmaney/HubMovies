@@ -29,6 +29,8 @@ interface VideoPlayer {
 
     /** The sound so far, for lining subtitles up with voices; null where the player can't share it. */
     val speech: com.grant.freestreaminghub.data.SpeechTrack?
+    /** Checks the player's clock still matches the video (called 10 times a second). */
+    fun checkClock() {}
 
     /** Hears what changes (on the UI thread). */
     var listener: Listener?

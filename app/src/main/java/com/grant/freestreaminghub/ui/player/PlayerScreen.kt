@@ -431,6 +431,7 @@ private fun Player(now: NowPlaying, vm: PlayerViewModel, onExit: () -> Unit) {
             return@LaunchedEffect
         }
         while (true) {
+            player.checkClock()
             val lines = track.at(captionTiming.cueTime(player.currentPosition))
             if (lines != cues) cues = lines
             delay(100)
