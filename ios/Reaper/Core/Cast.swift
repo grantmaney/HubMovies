@@ -37,8 +37,11 @@ final class Cast: NSObject, ObservableObject {
     private var client: GCKRemoteMediaClient? { GCKCastContext.sharedInstance().sessionManager.currentCastSession?.remoteMediaClient }
     #endif
 
-    /// Starts [url] (a StreamProxy playlist on the Wi-Fi address) on the Chromecast.
-    func load(url: URL, title: String, subtitle: String?, poster: URL?, startAt: Double, subtitles: URL?) {
+    private var loggedError = false
+
+    /// Starts [url] (a StreamProxy playlist on the Wi-Fi address) on the Chromecast. [fmp4] says
+    /// what the video pieces are (fragmented MP4 or MPEG-TS); the Chromecast can't tell by itself.
+    func load(url: URL, title: String, subtitle: String?, poster: URL?, startAt: Double, subtitles: URL?, fmp4: Bool?) {
         #if canImport(GoogleCast)
         guard let client else { return }
         let meta = GCKMediaMetadata(metadataType: subtitle == nil ? .movie : .tvShow)
@@ -49,8 +52,13 @@ final class Cast: NSObject, ObservableObject {
         b.contentID = url.absoluteString
         b.streamType = .buffered
         b.contentType = "application/x-mpegURL"
-        b.hlsSegmentFormat = .FMP4
-        b.hlsVideoSegmentFormat = .FMP4
+        // Left unset, the Chromecast expects MPEG-TS pieces (the usual kind); MP4 has to be named.
+        if fmp4 == true {
+            b.hlsSegmentFormat = .FMP4
+            b.hlsVideoSegmentFormat = .FMP4
+        }
+        StreamProxy.shared.log("Chromecast \(deviceName ?? ""): loading (\(fmp4 == true ? "MP4" : fmp4 == false ? "TS" : "unknown") pieces)")
+        loggedError = false
         b.metadata = meta
         var active: [NSNumber]?
         if let subtitles, let track = GCKMediaTrack(identifier: 1, contentIdentifier: subtitles.absoluteString, contentType: "text/vtt",
@@ -66,7 +74,8 @@ final class Cast: NSObject, ObservableObject {
         opts.playPosition = startAt
         opts.autoplay = true
         opts.activeTrackIDs = active
-        client.loadMedia(b.build(), with: opts)
+        let request = client.loadMedia(b.build(), with: opts)
+        request.delegate = self
         startPolling()
         #endif
     }
@@ -116,11 +125,25 @@ final class Cast: NSObject, ObservableObject {
         if !duration.isFinite { duration = 0 }
         playing = status.playerState == .playing || status.playerState == .buffering
         idle = status.playerState == .idle
+        if idle && status.idleReason == .error && !loggedError {
+            loggedError = true
+            StreamProxy.shared.log("Chromecast: the TV stopped with an error")
+        }
         #endif
     }
 }
 
 #if canImport(GoogleCast)
+extension Cast: GCKRequestDelegate {
+    nonisolated func requestDidComplete(_ request: GCKRequest) {
+        Task { @MainActor in StreamProxy.shared.log("Chromecast: the TV accepted the video") }
+    }
+    nonisolated func request(_ request: GCKRequest, didFailWithError error: GCKError) {
+        let msg = error.localizedDescription
+        Task { @MainActor in StreamProxy.shared.log("Chromecast: the TV refused the video (\(msg))") }
+    }
+}
+
 extension Cast: GCKSessionManagerListener {
     nonisolated func sessionManager(_ m: GCKSessionManager, didStart session: GCKSession) {
         let name = session.device.friendlyName

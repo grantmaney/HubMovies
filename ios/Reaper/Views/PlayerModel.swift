@@ -48,7 +48,12 @@ final class PlayerModel: NSObject, ObservableObject {
         player.preventsDisplaySleepDuringVideoPlayback = true
         extObs = player.observe(\.isExternalPlaybackActive, options: [.initial, .new]) { [weak self] p, _ in
             let on = p.isExternalPlaybackActive
-            Task { @MainActor in self?.external = on }
+            Task { @MainActor in
+                if self?.external != on, self?.started == true {
+                    StreamProxy.shared.log(on ? "AirPlay: video playing on the TV" : "AirPlay: video back on the phone")
+                }
+                self?.external = on
+            }
         }
         rateObs = player.observe(\.timeControlStatus, options: [.initial, .new]) { [weak self] p, _ in
             let s = p.timeControlStatus

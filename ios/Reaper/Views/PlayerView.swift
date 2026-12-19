@@ -170,8 +170,16 @@ struct PlayerView: View {
         castStarted = true
         model.casting = true
         let subs: URL? = model.subtitleVTT != nil && !model.session.isEmpty ? StreamProxy.shared.subtitlesURL(session: model.session) : nil
-        cast.load(url: url, title: model.title.displayTitle, subtitle: model.episodeLabel, poster: Img.poster(model.title.posterPath),
-                  startAt: model.time, subtitles: model.captionsOn ? subs : nil)
+        Task { @MainActor in
+            // The piece format is known once the phone has read a track playlist (normally at once).
+            var fmp4 = StreamProxy.shared.piecesAreFMP4(model.session)
+            for _ in 0..<20 where fmp4 == nil {
+                try? await Task.sleep(nanoseconds: 250_000_000)
+                fmp4 = StreamProxy.shared.piecesAreFMP4(model.session)
+            }
+            cast.load(url: url, title: model.title.displayTitle, subtitle: model.episodeLabel, poster: Img.poster(model.title.posterPath),
+                      startAt: model.time, subtitles: model.captionsOn ? subs : nil, fmp4: fmp4)
+        }
     }
 
     private func stopCasting() {

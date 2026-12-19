@@ -12,17 +12,23 @@ import UIKit
 /// for Chromecast are served here too (as WebVTT). Every answer allows any origin (CORS), which
 /// Chromecast's player needs.
 ///
+/// When another device asks (a TV over AirPlay or Chromecast), video pieces come through here
+/// too (/seg/), fetched with the Referer and a browser's User-Agent and handed out with CORS: a
+/// TV fetching them itself may be refused by the video server, and Chromecast's player needs
+/// CORS on every piece. The phone's own player still fetches pieces direct.
+///
 /// DASH streams (.mpd), which Apple's player can't play, are turned into HLS here (DashToHLS):
 /// /dash/ answers with HLS playlists made from the .mpd. Their video pieces go direct too, unless
 /// the video server wants the Referer for them; then they come through /seg/.
 final class StreamProxy: @unchecked Sendable {
     static let shared = StreamProxy()
 
-    private struct Session { let referer: String; var vtt: String? }
+    private struct Session { let referer: String; var vtt: String?; var fmp4: Bool? }
     private var sessions: [String: Session] = [:]
     private var dashManifests: [String: DashManifest] = [:]   // session|mpd
     private var dashPlaylists: [String: String] = [:]         // session|mpd|host|track
     private var dashDirect: [String: Bool] = [:]              // session|mpd: pieces load without the Referer
+    private var events: [String] = []                         // the Casting check log (Settings)
     private let lock = NSLock()
     private var listener: NWListener?
     private(set) var port: UInt16 = 0
@@ -60,12 +66,45 @@ final class StreamProxy: @unchecked Sendable {
     /// A session for one stream; returns its id.
     func open(referer: String, vtt: String? = nil) -> String {
         let id = UUID().uuidString.replacingOccurrences(of: "-", with: "").lowercased().prefix(12).description
-        lock.lock(); sessions[id] = Session(referer: referer, vtt: vtt); lock.unlock()
+        lock.lock(); sessions[id] = Session(referer: referer, vtt: vtt, fmp4: nil); lock.unlock()
         return id
     }
 
     func setSubtitles(_ id: String, vtt: String?) {
         lock.lock(); sessions[id]?.vtt = vtt; lock.unlock()
+    }
+
+    /// Whether a session's video pieces are fragmented MP4 (true) or MPEG-TS (false); nil until
+    /// a track playlist has been read. Chromecast has to be told which.
+    func piecesAreFMP4(_ id: String) -> Bool? {
+        lock.lock(); defer { lock.unlock() }
+        return sessions[id]?.fmp4
+    }
+
+    /// Notes for the Casting check in Settings: what TVs asked this phone for and how it went
+    /// (kinds and status codes only, no links). Newest last.
+    func log(_ s: String) {
+        let f = DateFormatter()
+        f.dateFormat = "HH:mm:ss"
+        lock.lock()
+        events.append(f.string(from: Date()) + "  " + s)
+        if events.count > 60 { events.removeFirst(events.count - 60) }
+        lock.unlock()
+        PlayerModel.diag("cast log: " + s)
+    }
+
+    var castLog: [String] {
+        lock.lock(); defer { lock.unlock() }
+        return events
+    }
+
+    /// A short name for who asked: "phone", or "TV .23" (the last part of its Wi-Fi address).
+    private func client(_ c: NWConnection) -> (fromPhone: Bool, name: String) {
+        guard case let .hostPort(host, _) = c.endpoint else { return (true, "phone") }
+        let h = "\(host)".components(separatedBy: "%").first ?? ""
+        let ip = h.hasPrefix("::ffff:") ? String(h.dropFirst(7)) : h
+        if ip.hasPrefix("127.") || ip == "::1" || ip == Self.wifiAddress() { return (true, "phone") }
+        return (false, "TV ." + (ip.split(separator: ".").last.map(String.init) ?? ip))
     }
 
     /// The playlist address for a player: the phone's own (127.0.0.1), or its Wi-Fi address for a TV.
@@ -149,19 +188,26 @@ final class StreamProxy: @unchecked Sendable {
         lock.lock(); let session = sessions[id]; lock.unlock()
         guard let session else { return send(c, 404, type: "text/plain", body: Data()) }
         let host = Self.header(head, "host") ?? "127.0.0.1:\(port)"
+        let who = client(c)
         if route == "dash" {
-            return await dashPlaylist(c, id: id, session: session, mpd: upstream, query: comps.queryItems ?? [], host: host)
+            return await dashPlaylist(c, id: id, session: session, mpd: upstream, query: comps.queryItems ?? [], host: host, who: who)
         }
-        if route == "seg" { return await piece(c, session: session, url: upstream, range: Self.header(head, "range")) }
+        if route == "seg" { return await piece(c, session: session, url: upstream, range: Self.header(head, "range"), who: who) }
         var req = URLRequest(url: upstream)
         req.setValue(session.referer, forHTTPHeaderField: "Referer")
         req.setValue(ua, forHTTPHeaderField: "User-Agent")
         guard let (data, resp) = try? await http.data(for: req), let code = (resp as? HTTPURLResponse)?.statusCode, code == 200 else {
+            if !who.fromPhone { log("\(who.name): playlist failed at the video server") }
             return send(c, 502, type: "text/plain", body: Data())
         }
         let text = String(decoding: data, as: UTF8.self)
         if text.hasPrefix("#EXTM3U") {
-            let out = rewrite(text, base: (resp.url ?? upstream), session: id, host: host)
+            if text.contains("#EXTINF") {
+                let fmp4 = text.contains("#EXT-X-MAP")
+                lock.lock(); sessions[id]?.fmp4 = fmp4; lock.unlock()
+            }
+            if !who.fromPhone { log("\(who.name): playlist OK") }
+            let out = rewrite(text, base: (resp.url ?? upstream), session: id, host: host, piecesViaPhone: !who.fromPhone)
             send(c, 200, type: "application/vnd.apple.mpegurl", body: Data(out.utf8))
         } else {
             // A key or anything else that came through: hand it over as it is.
@@ -169,13 +215,17 @@ final class StreamProxy: @unchecked Sendable {
         }
     }
 
-    /// Absolute links; playlists (and keys) through this server, video pieces direct.
-    private func rewrite(_ text: String, base: URL, session: String, host: String) -> String {
+    /// Absolute links; playlists (and keys) through this server, video pieces direct (or, for a
+    /// TV, through /seg/ here).
+    private func rewrite(_ text: String, base: URL, session: String, host: String, piecesViaPhone: Bool = false) -> String {
         func proxied(_ s: String) -> String {
             guard let abs = URL(string: s, relativeTo: base)?.absoluteURL else { return s }
             return "http://\(host)/hls/\(session).m3u8?u=\(Self.enc(abs.absoluteString))"
         }
-        func direct(_ s: String) -> String { URL(string: s, relativeTo: base)?.absoluteURL.absoluteString ?? s }
+        func direct(_ s: String) -> String {
+            guard let abs = URL(string: s, relativeTo: base)?.absoluteURL else { return s }
+            return piecesViaPhone ? Self.pieceLink(abs, session: session, host: host) : abs.absoluteString
+        }
         var out: [String] = []
         var nextIsPlaylist = false
         for raw in text.components(separatedBy: "\n") {
@@ -206,10 +256,13 @@ final class StreamProxy: @unchecked Sendable {
     // MARK: DASH
 
     /// An HLS playlist made from a DASH manifest: the list of qualities, or (with r=) one track's pieces.
-    private func dashPlaylist(_ c: NWConnection, id: String, session: Session, mpd: URL, query: [URLQueryItem], host: String) async {
+    private func dashPlaylist(_ c: NWConnection, id: String, session: Session, mpd: URL, query: [URLQueryItem], host: String,
+                              who: (fromPhone: Bool, name: String)) async {
         let key = id + "|" + mpd.absoluteString
         let track = query.first { $0.name == "r" }?.value
-        lock.lock(); var manifest = dashManifests[key]; let cached = dashPlaylists[key + "|" + host + "|" + (track ?? "")]; lock.unlock()
+        let cacheKey = key + "|" + host + "|" + (who.fromPhone ? "phone" : "tv") + "|" + (track ?? "")
+        if !who.fromPhone { log("\(who.name): DASH \(track == nil ? "playlist" : "track \(track!)")") }
+        lock.lock(); sessions[id]?.fmp4 = true; var manifest = dashManifests[key]; let cached = dashPlaylists[cacheKey]; lock.unlock()
         if let cached { return send(c, 200, type: "application/vnd.apple.mpegurl", body: Data(cached.utf8)) }
         if manifest == nil {
             guard let (data, resp) = await fetch(mpd, session: session, range: nil) else {
@@ -248,9 +301,10 @@ final class StreamProxy: @unchecked Sendable {
                 initRange = r
                 pieces = p
             }
-            let direct = await piecesLoadDirect(key, sample: pieces[0])
+            var direct = false
+            if who.fromPhone { direct = await piecesLoadDirect(key, sample: pieces[0]) }
             text = DashToHLS.media(initURL: initURL, initRange: initRange, pieces: pieces) { u in
-                direct ? u.absoluteString : "http://\(host)/seg/\(id).mp4?u=\(Self.enc(u.absoluteString))"
+                direct ? u.absoluteString : Self.pieceLink(u, session: id, host: host)
             }
         } else {
             let h = Int(query.first { $0.name == "h" }?.value ?? "") ?? 0
@@ -258,7 +312,7 @@ final class StreamProxy: @unchecked Sendable {
                 "http://\(host)/dash/\(id).m3u8?u=\(Self.enc(mpd.absoluteString))&r=\(r)"
             }
         }
-        lock.lock(); dashPlaylists[key + "|" + host + "|" + (track ?? "")] = text; lock.unlock()
+        lock.lock(); dashPlaylists[cacheKey] = text; lock.unlock()
         send(c, 200, type: "application/vnd.apple.mpegurl", body: Data(text.utf8))
     }
 
@@ -278,10 +332,21 @@ final class StreamProxy: @unchecked Sendable {
         return direct
     }
 
-    /// One video piece fetched with the Referer, for a server that wants it.
-    private func piece(_ c: NWConnection, session: Session, url: URL, range: String?) async {
+    /// A link to one video piece through this server (/seg/), keeping its file type for the player.
+    private static func pieceLink(_ u: URL, session: String, host: String) -> String {
+        let ext = u.pathExtension.isEmpty ? "bin" : u.pathExtension.lowercased()
+        return "http://\(host)/seg/\(session).\(ext)?u=\(enc(u.absoluteString))"
+    }
+
+    /// One video piece fetched with the Referer, for a TV or a server that wants it.
+    private func piece(_ c: NWConnection, session: Session, url: URL, range: String?, who: (fromPhone: Bool, name: String)) async {
         guard let (data, resp) = await fetch(url, session: session, range: range) else {
+            log("\(who.name): video piece failed at the video server")
             return send(c, 502, type: "text/plain", body: Data())
+        }
+        if !who.fromPhone {
+            lock.lock(); let first = !events.contains { $0.hasSuffix("\(who.name): video pieces OK") }; lock.unlock()
+            if first { log("\(who.name): video pieces OK") }
         }
         var extra: [String] = []
         if let cr = resp.value(forHTTPHeaderField: "Content-Range") { extra.append("Content-Range: \(cr)") }

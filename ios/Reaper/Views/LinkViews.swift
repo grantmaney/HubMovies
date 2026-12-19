@@ -182,6 +182,7 @@ struct SettingsView: View {
     @AppStorage("autoNext") private var autoNext = true
     @AppStorage("autoSkipIntro") private var autoSkip = false
     @State private var pairing = false
+    @State private var castLog: [String] = []
 
     var body: some View {
         NavigationStack {
@@ -204,6 +205,18 @@ struct SettingsView: View {
                 } header: { Text("TV") } footer: {
                     Text("Send to TV plays a title on Reaper on your TV. AirPlay and Chromecast play on any TV that has them: start playing, then tap the AirPlay or Cast button.")
                 }
+                Section {
+                    if castLog.isEmpty {
+                        Text("Nothing yet. Play something and tap AirPlay or Cast, then look here.")
+                    } else {
+                        ForEach(Array(castLog.enumerated()), id: \.offset) { _, line in
+                            Text(line).font(.system(size: 12, design: .monospaced))
+                        }
+                    }
+                } header: { Text("Casting check") } footer: {
+                    Text("What a TV asked this phone for during AirPlay or Chromecast, and how it went. If casting doesn't play, a screenshot of this helps find out why.")
+                }
+                .font(.body(13)).foregroundStyle(Hub.textDim)
                 Section("About") {
                     LabeledContent("Version", value: Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.0")
                     Text("Movie and TV data from TMDB (themoviedb.org). This product uses the TMDB API but is not endorsed or certified by TMDB.")
@@ -217,6 +230,7 @@ struct SettingsView: View {
             .navigationTitle("Settings")
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
             .sheet(isPresented: $pairing) { PairingView(onDone: { pairing = false }) }
+            .onAppear { castLog = StreamProxy.shared.castLog }
         }
     }
 }
