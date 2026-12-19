@@ -11,11 +11,18 @@ import UIKit
 /// here, video pieces go straight to the video server (they don't need a Referer). Subtitles
 /// for Chromecast are served here too (as WebVTT). Every answer allows any origin (CORS), which
 /// Chromecast's player needs.
+///
+/// DASH streams (.mpd), which Apple's player can't play, are turned into HLS here (DashToHLS):
+/// /dash/ answers with HLS playlists made from the .mpd. Their video pieces go direct too, unless
+/// the video server wants the Referer for them; then they come through /seg/.
 final class StreamProxy: @unchecked Sendable {
     static let shared = StreamProxy()
 
     private struct Session { let referer: String; var vtt: String? }
     private var sessions: [String: Session] = [:]
+    private var dashManifests: [String: DashManifest] = [:]   // session|mpd
+    private var dashPlaylists: [String: String] = [:]         // session|mpd|host|track
+    private var dashDirect: [String: Bool] = [:]              // session|mpd: pieces load without the Referer
     private let lock = NSLock()
     private var listener: NWListener?
     private(set) var port: UInt16 = 0
@@ -62,8 +69,12 @@ final class StreamProxy: @unchecked Sendable {
     }
 
     /// The playlist address for a player: the phone's own (127.0.0.1), or its Wi-Fi address for a TV.
-    func playlistURL(_ upstream: URL, session: String, forTV: Bool) -> URL? {
+    /// A DASH stream ([dash]) gets an HLS playlist made from it, with qualities up to [maxHeight].
+    func playlistURL(_ upstream: URL, session: String, forTV: Bool, dash: Bool = false, maxHeight: Int = 0) -> URL? {
         guard let host = forTV ? Self.wifiAddress() : "127.0.0.1" else { return nil }
+        if dash {
+            return URL(string: "http://\(host):\(port)/dash/\(session).m3u8?u=\(Self.enc(upstream.absoluteString))&h=\(maxHeight)")
+        }
         return URL(string: "http://\(host):\(port)/hls/\(session).m3u8?u=\(Self.enc(upstream.absoluteString))")
     }
 
@@ -129,15 +140,19 @@ final class StreamProxy: @unchecked Sendable {
             guard let vtt else { return send(c, 404, type: "text/plain", body: Data()) }
             return send(c, 200, type: "text/vtt", body: Data(vtt.utf8))
         }
-        guard path.hasPrefix("/hls/"),
+        let route = ["hls", "dash", "seg"].first { path.hasPrefix("/\($0)/") } ?? ""
+        guard !route.isEmpty,
               let u = comps.queryItems?.first(where: { $0.name == "u" })?.value, let upstream = URL(string: u) else {
             return send(c, 404, type: "text/plain", body: Data())
         }
-        let id = String(path.dropFirst(5).prefix { $0 != "." })
+        let id = String(path.dropFirst(route.count + 2).prefix { $0 != "." })
         lock.lock(); let session = sessions[id]; lock.unlock()
         guard let session else { return send(c, 404, type: "text/plain", body: Data()) }
-        let host = head.components(separatedBy: "\r\n").first { $0.lowercased().hasPrefix("host:") }?
-            .dropFirst(5).trimmingCharacters(in: .whitespaces) ?? "127.0.0.1:\(port)"
+        let host = Self.header(head, "host") ?? "127.0.0.1:\(port)"
+        if route == "dash" {
+            return await dashPlaylist(c, id: id, session: session, mpd: upstream, query: comps.queryItems ?? [], host: host)
+        }
+        if route == "seg" { return await piece(c, session: session, url: upstream, range: Self.header(head, "range")) }
         var req = URLRequest(url: upstream)
         req.setValue(session.referer, forHTTPHeaderField: "Referer")
         req.setValue(ua, forHTTPHeaderField: "User-Agent")
@@ -188,9 +203,111 @@ final class StreamProxy: @unchecked Sendable {
         return out.joined(separator: "\n")
     }
 
-    private func send(_ c: NWConnection, _ status: Int, type: String, body: Data) {
-        let reason = status == 200 ? "OK" : status == 204 ? "No Content" : "Error"
+    // MARK: DASH
+
+    /// An HLS playlist made from a DASH manifest: the list of qualities, or (with r=) one track's pieces.
+    private func dashPlaylist(_ c: NWConnection, id: String, session: Session, mpd: URL, query: [URLQueryItem], host: String) async {
+        let key = id + "|" + mpd.absoluteString
+        let track = query.first { $0.name == "r" }?.value
+        lock.lock(); var manifest = dashManifests[key]; let cached = dashPlaylists[key + "|" + host + "|" + (track ?? "")]; lock.unlock()
+        if let cached { return send(c, 200, type: "application/vnd.apple.mpegurl", body: Data(cached.utf8)) }
+        if manifest == nil {
+            guard let (data, resp) = await fetch(mpd, session: session, range: nil) else {
+                PlayerModel.diag("dash: manifest didn't load")
+                return send(c, 502, type: "text/plain", body: Data())
+            }
+            do {
+                let m = try DashToHLS.parse(data, url: resp.url ?? mpd)
+                manifest = m
+                lock.lock(); dashManifests[key] = m; lock.unlock()
+                let v = m.tracks.filter { $0.kind == .video }.count
+                PlayerModel.diag("dash: \(v) video, \(m.tracks.count - v) audio, \(Int(m.duration)) s")
+            } catch {
+                PlayerModel.diag("dash: can't play: \(error)")
+                return send(c, 502, type: "text/plain", body: Data())
+            }
+        }
+        guard let m = manifest else { return send(c, 502, type: "text/plain", body: Data()) }
+        let text: String
+        if let track {
+            guard let t = m.tracks.first(where: { $0.key == track }) else { return send(c, 404, type: "text/plain", body: Data()) }
+            var initURL: URL?, initRange: String?, pieces: [DashManifest.Piece] = []
+            switch t.pieces {
+            case let .listed(u, r, p):
+                initURL = u
+                initRange = r
+                pieces = p
+            case let .indexed(u, r, start, end):
+                guard let (data, _) = await fetch(u, session: session, range: "bytes=\(start)-\(end)"),
+                      let p = try? DashToHLS.indexedPieces(url: u, data: data.count > end - start + 1 ? data.subdata(in: start..<(end + 1)) : data,
+                                                           indexStart: start) else {
+                    PlayerModel.diag("dash: index of \(track) didn't load")
+                    return send(c, 502, type: "text/plain", body: Data())
+                }
+                initURL = u
+                initRange = r
+                pieces = p
+            }
+            let direct = await piecesLoadDirect(key, sample: pieces[0])
+            text = DashToHLS.media(initURL: initURL, initRange: initRange, pieces: pieces) { u in
+                direct ? u.absoluteString : "http://\(host)/seg/\(id).mp4?u=\(Self.enc(u.absoluteString))"
+            }
+        } else {
+            let h = Int(query.first { $0.name == "h" }?.value ?? "") ?? 0
+            text = DashToHLS.master(m, maxHeight: h) { r in
+                "http://\(host)/dash/\(id).m3u8?u=\(Self.enc(mpd.absoluteString))&r=\(r)"
+            }
+        }
+        lock.lock(); dashPlaylists[key + "|" + host + "|" + (track ?? "")] = text; lock.unlock()
+        send(c, 200, type: "application/vnd.apple.mpegurl", body: Data(text.utf8))
+    }
+
+    /// Whether the video server hands out pieces without the Referer (checked once per stream on
+    /// two bytes of one piece). If it doesn't, pieces come through /seg/, which adds it.
+    private func piecesLoadDirect(_ key: String, sample: DashManifest.Piece) async -> Bool {
+        lock.lock(); let known = dashDirect[key]; lock.unlock()
+        if let known { return known }
+        var req = URLRequest(url: sample.url)
+        req.setValue(ua, forHTTPHeaderField: "User-Agent")
+        let offset = sample.range.flatMap { $0.split(separator: "@").last }.flatMap { Int($0) } ?? 0
+        req.setValue("bytes=\(offset)-\(offset + 1)", forHTTPHeaderField: "Range")
+        let code = (try? await http.data(for: req)).flatMap { ($0.1 as? HTTPURLResponse)?.statusCode } ?? 0
+        let direct = code == 200 || code == 206
+        PlayerModel.diag("dash: pieces \(direct ? "direct" : "through the phone") (\(code))")
+        lock.lock(); dashDirect[key] = direct; lock.unlock()
+        return direct
+    }
+
+    /// One video piece fetched with the Referer, for a server that wants it.
+    private func piece(_ c: NWConnection, session: Session, url: URL, range: String?) async {
+        guard let (data, resp) = await fetch(url, session: session, range: range) else {
+            return send(c, 502, type: "text/plain", body: Data())
+        }
+        var extra: [String] = []
+        if let cr = resp.value(forHTTPHeaderField: "Content-Range") { extra.append("Content-Range: \(cr)") }
+        send(c, resp.statusCode, type: resp.value(forHTTPHeaderField: "Content-Type") ?? "video/mp4", body: data, extra: extra)
+    }
+
+    private func fetch(_ url: URL, session: Session, range: String?) async -> (Data, HTTPURLResponse)? {
+        var req = URLRequest(url: url)
+        req.setValue(session.referer, forHTTPHeaderField: "Referer")
+        req.setValue(ua, forHTTPHeaderField: "User-Agent")
+        if let range { req.setValue(range, forHTTPHeaderField: "Range") }
+        guard let (data, resp) = try? await http.data(for: req), let r = resp as? HTTPURLResponse,
+              r.statusCode == 200 || r.statusCode == 206 else { return nil }
+        return (data, r)
+    }
+
+    /// A request header's value ([name] in lower case).
+    private static func header(_ head: String, _ name: String) -> String? {
+        head.components(separatedBy: "\r\n").first { $0.lowercased().hasPrefix(name + ":") }?
+            .dropFirst(name.count + 1).trimmingCharacters(in: .whitespaces)
+    }
+
+    private func send(_ c: NWConnection, _ status: Int, type: String, body: Data, extra: [String] = []) {
+        let reason = status == 200 ? "OK" : status == 204 ? "No Content" : status == 206 ? "Partial Content" : "Error"
         let head = "HTTP/1.1 \(status) \(reason)\r\nContent-Type: \(type)\r\nContent-Length: \(body.count)\r\n" +
+            extra.map { $0 + "\r\n" }.joined() +
             "Access-Control-Allow-Origin: *\r\nAccess-Control-Allow-Headers: *\r\nAccess-Control-Allow-Methods: GET, HEAD, OPTIONS\r\n" +
             "Cache-Control: no-cache\r\nConnection: close\r\n\r\n"
         var d = Data(head.utf8); d.append(body)

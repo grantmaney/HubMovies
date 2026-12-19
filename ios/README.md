@@ -62,5 +62,5 @@ The phone gets what it needs from the TV once, so no keys are stored anywhere el
   If Reaper isn't open on the TV, it starts as soon as you open it.
 
 ## Limits
-- A few titles only come as DASH, which iPhone can't play: use Send to TV for those.
+- A few titles only come as DASH (.mpd), which Apple's player can't play; the app turns them into HLS on the phone (since 2026-12-18). If one still won't play (e.g. it's protected), use Send to TV.
 - Captions over AirPlay show on the phone, not the TV (Chromecast shows them on the TV).

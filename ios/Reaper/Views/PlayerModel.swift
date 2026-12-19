@@ -88,9 +88,11 @@ final class PlayerModel: NSObject, ObservableObject {
     private func find(fresh: Bool) async {
         let target = StreamTarget(kind: title.kind, tmdbId: title.id, season: item.season, episode: item.episode)
         // Demo mode (CI): Apple's public test stream through the same playlist server.
-        let demoStream = AppState.shared.demo ? FoundStream(sources: [StreamSource(height: 1080, url: URL(string:
-            "https://devstreaming-cdn.apple.com/videos/streaming/examples/img_bipbop_adv_example_fmp4/master.m3u8")!)],
-            referer: "https://example.com/", foundAt: Date()) : nil
+        // `-screen dash`: a public DASH test stream (Big Buck Bunny), which goes through the DASH-to-HLS path.
+        let demoURL = Demo.screen == "dash" ? "https://dash.akamaized.net/akamai/bbb_30fps/bbb_30fps.mpd"
+            : "https://devstreaming-cdn.apple.com/videos/streaming/examples/img_bipbop_adv_example_fmp4/master.m3u8"
+        let demoStream = AppState.shared.demo ? FoundStream(sources: [StreamSource(height: Demo.screen == "dash" ? 0 : 1080,
+            url: URL(string: demoURL)!)], referer: "https://example.com/", foundAt: Date()) : nil
         var finding = demoStream
         if finding == nil { finding = await StreamFinder.shared.find(target, fresh: fresh) }
         guard let f = finding else {
@@ -99,11 +101,14 @@ final class PlayerModel: NSObject, ObservableObject {
         }
         found = f
         let want = UserDefaults.standard.object(forKey: "quality") as? Int ?? 1080
+        // HLS when there is any (as before); otherwise DASH, which StreamProxy turns into HLS.
         let hls = f.sources.filter(\.isHLS)
-        guard let pick = hls.first(where: { $0.height > 0 && $0.height <= want }) ?? hls.last else {
+        let pool = hls.isEmpty ? f.sources.filter(\.isDASH) : hls
+        guard let pick = pool.first(where: { $0.height > 0 && $0.height <= want }) ?? pool.last else {
             phase = .unsupported
             return
         }
+        Self.diag("source: \(pick.isDASH ? "DASH" : "HLS"), \(pick.label)")
         await use(pick, at: Double(item.startMs) / 1000)
     }
 
@@ -113,13 +118,14 @@ final class PlayerModel: NSObject, ObservableObject {
         qualityLabel = s.label
         session = StreamProxy.shared.open(referer: f.referer, vtt: cues.isEmpty ? nil : Subtitles.vtt(cues))
         // The Wi-Fi address works for this phone and for a TV over AirPlay; 127.0.0.1 off Wi-Fi.
-        guard let url = StreamProxy.shared.playlistURL(s.url, session: session, forTV: true)
-                ?? StreamProxy.shared.playlistURL(s.url, session: session, forTV: false) else { return }
+        guard let url = proxyURL(s, forTV: true) ?? proxyURL(s, forTV: false) else { return }
         let playerItem = AVPlayerItem(url: url)
         playerItem.preferredForwardBufferDuration = 30
         playerItem.externalMetadata = metadata()
         statusObs = playerItem.observe(\.status, options: [.new]) { [weak self] it, _ in
             let failed = it.status == .failed
+            if failed { Self.diag("item failed: \(it.error.map { "\($0)" } ?? "?")") }
+            if it.status == .readyToPlay { Self.diag("item ready: \(Int(it.duration.seconds)) s") }
             Task { @MainActor in if failed { self?.itemFailed() } }
         }
         player.replaceCurrentItem(with: playerItem)
@@ -129,19 +135,28 @@ final class PlayerModel: NSObject, ObservableObject {
         phase = .playing
     }
 
-    /// A quality that won't play: the next one down, then a fresh find once.
+    /// A quality that won't play: the next one down (HLS ones, then DASH ones), then a fresh find once.
     private func itemFailed() {
         let at = time > 1 ? time : Double(item.startMs) / 1000
-        if let f = found, let s = source, let i = f.sources.firstIndex(of: s),
-           let next = f.sources.dropFirst(i + 1).first(where: \.isHLS) {
+        if let f = found, let s = source, let i = f.ordered.firstIndex(of: s), i + 1 < f.ordered.count {
+            let next = f.ordered[i + 1]
             Task { await use(next, at: at) }
         } else if !triedFresh {
             triedFresh = true
             phase = .finding
             Task { await find(fresh: true) }
+        } else if source?.isDASH == true {
+            // A DASH stream the converter couldn't make playable (e.g. DRM or WebM): the TV can still play it.
+            phase = .unsupported
         } else {
             phase = .failed("This video won't play right now.")
         }
+    }
+
+    /// The address the player (or AirPlay/Chromecast) loads [s] from: StreamProxy's playlist.
+    private func proxyURL(_ s: StreamSource, forTV: Bool) -> URL? {
+        let want = UserDefaults.standard.object(forKey: "quality") as? Int ?? 1080
+        return StreamProxy.shared.playlistURL(s.url, session: session, forTV: forTV, dash: s.isDASH, maxHeight: want)
     }
 
     private func loadExtras() async {
@@ -319,6 +334,6 @@ final class PlayerModel: NSObject, ObservableObject {
 
     var currentStreamURL: URL? {
         guard let s = source else { return nil }
-        return StreamProxy.shared.playlistURL(s.url, session: session, forTV: true)
+        return proxyURL(s, forTV: true)
     }
 }

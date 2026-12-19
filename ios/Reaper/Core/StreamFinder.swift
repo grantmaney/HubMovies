@@ -16,7 +16,9 @@ struct StreamTarget: Hashable {
 struct StreamSource: Hashable {
     let height: Int
     let url: URL
-    var isHLS: Bool { url.path.lowercased().hasSuffix(".m3u8") || !url.path.lowercased().hasSuffix(".mpd") }
+    var isHLS: Bool { url.path.lowercased().hasSuffix(".m3u8") || !isDASH }
+    /// DASH (.mpd): Apple's player can't play it as it is; StreamProxy turns it into HLS.
+    var isDASH: Bool { url.path.lowercased().hasSuffix(".mpd") }
     var label: String {
         switch height {
         case 2160...: "4K"
@@ -32,8 +34,10 @@ struct FoundStream {
     let sources: [StreamSource]   // best first
     let referer: String
     let foundAt: Date
-    /// iPhone and Apple TV play HLS only (not DASH): the best HLS source.
-    var playable: StreamSource? { sources.first { $0.isHLS } }
+    /// The order to try sources in: HLS ones first (Apple's player plays them as they are), then
+    /// DASH ones (turned into HLS by StreamProxy), best quality first within each.
+    var ordered: [StreamSource] { sources.filter(\.isHLS) + sources.filter(\.isDASH) }
+    var playable: StreamSource? { ordered.first }
 }
 
 /// Finds a title's video the way the TV app does: a hidden web view opens the stream site's

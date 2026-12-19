@@ -122,6 +122,8 @@ enum Demo {
         case "show": return (0, shows.first.map { .title($0) }, nil)
         case "movie": return (0, movies.first.map { .title($0) }, nil)
         case "player": return (0, nil, movies.first.map { PlayItem(title: $0, startMs: 30_000) })
+        // A DASH (.mpd) stream turned into HLS on the phone (Big Buck Bunny, a public test stream).
+        case "dash": return (0, nil, movies.first.map { PlayItem(title: $0, startMs: 30_000) })
         // Game of Thrones S1 E1: captions (dialogue from 1:40) and Skip intro (7:26–9:05).
         case "episode": return (0, nil, PlayItem(title: got, season: 1, episode: 1, episodeName: "Winter Is Coming", startMs: 100_000))
         case "intro": return (0, nil, PlayItem(title: got, season: 1, episode: 1, episodeName: "Winter Is Coming", startMs: 452_000))

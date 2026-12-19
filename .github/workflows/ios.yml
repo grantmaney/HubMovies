@@ -40,12 +40,12 @@ jobs:
               xcrun simctl launch --terminate-running-process "$DEV" com.grant.reaper -demo -screen "$s" >/dev/null
               sleep 14
               xcrun simctl io "$DEV" screenshot "out/$2-$s.png" >/dev/null
-              if [ "$s" = player ] || [ "$s" = episode ]; then sleep 12; xcrun simctl io "$DEV" screenshot "out/$2-$s-2.png" >/dev/null; fi
+              if [ "$s" = player ] || [ "$s" = dash ] || [ "$s" = episode ]; then sleep 12; xcrun simctl io "$DEV" screenshot "out/$2-$s-2.png" >/dev/null; fi
             done
             xcrun simctl spawn "$DEV" log show --last 8m --predicate 'process == "Reaper" AND eventMessage CONTAINS "ReaperDiag"' --style compact 2>/dev/null | head -60 > "out/$2-log.txt" || true
             xcrun simctl shutdown "$DEV"
           }
-          shoot "iPhone 16 Pro" iphone "home movies search show movie mylist pairing settings player episode intro"
+          shoot "iPhone 16 Pro" iphone "home movies search show movie mylist pairing settings player dash episode intro"
           shoot "iPad Pro 13-inch (M4)" ipad "home show search"
       - name: Unsigned IPA (for Sideloadly)
         run: |
