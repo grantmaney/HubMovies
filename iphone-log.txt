@@ -1,0 +1,36 @@
+Timestamp               Ty Process[PID:TID]
+2026-12-19 07:37:40.409 Df Reaper[40029:19309] (Foundation) ReaperDiag source: HLS, 1080p HD
+2026-12-19 07:37:41.905 Df Reaper[40029:19309] (Foundation) ReaperDiag extras: imdb true, captions true
+2026-12-19 07:37:42.274 Df Reaper[40029:19311] (Foundation) ReaperDiag subtitles search: 2 results
+2026-12-19 07:37:43.143 Df Reaper[40029:19309] (Foundation) ReaperDiag item ready: 600 s
+2026-12-19 07:37:43.637 Df Reaper[40029:193d8] (Foundation) ReaperDiag subtitle file: 43565 bytes, 1874 cues
+2026-12-19 07:37:43.676 Df Reaper[40029:19309] (Foundation) ReaperDiag captions: 1874 cues
+2026-12-19 07:38:12.687 Df Reaper[40029:19309] (Foundation) ReaperDiag caption on screen at 59 s
+2026-12-19 07:38:57.229 Df Reaper[42227:1a7f1] (Foundation) ReaperDiag source: DASH, Auto
+2026-12-19 07:38:57.874 Df Reaper[42227:1a821] (Foundation) ReaperDiag dash: 10 video, 1 audio, 634 s
+2026-12-19 07:38:58.446 Df Reaper[42227:1a920] (Foundation) ReaperDiag dash: pieces direct (206)
+2026-12-19 07:38:58.675 Df Reaper[42227:1a8c0] (Foundation) ReaperDiag dash: pieces direct (206)
+2026-12-19 07:38:59.158 Df Reaper[42227:1a7f1] (Foundation) ReaperDiag extras: imdb true, captions true
+2026-12-19 07:38:59.845 Df Reaper[42227:1a920] (Foundation) ReaperDiag subtitles search: 2 results
+2026-12-19 07:39:00.441 Df Reaper[42227:1a7f1] (Foundation) ReaperDiag item ready: 634 s
+2026-12-19 07:39:01.936 Df Reaper[42227:1a939] (Foundation) ReaperDiag subtitle file: 43570 bytes, 1875 cues
+2026-12-19 07:39:01.982 Df Reaper[42227:1a7f1] (Foundation) ReaperDiag captions: 1875 cues
+2026-12-19 07:39:33.533 Df Reaper[43551:1b457] (Foundation) ReaperDiag source: HLS, 1080p HD
+2026-12-19 07:39:35.135 Df Reaper[43551:1b457] (Foundation) ReaperDiag extras: imdb true, captions true
+2026-12-19 07:39:35.355 Df Reaper[43551:1b465] (Foundation) ReaperDiag segments: HTTP 403 api.theintrodb.org
+2026-12-19 07:39:35.731 Df Reaper[43551:1b465] (Foundation) ReaperDiag subtitles search: 42 results
+2026-12-19 07:39:35.938 Df Reaper[43551:1b457] (Foundation) ReaperDiag item ready: 600 s
+2026-12-19 07:39:36.266 Df Reaper[43551:1b46d] (Foundation) ReaperDiag segments: api.introdb.app keys episode,imdb_id,intro,is_movie,media_type,no_intro,no_outro,no_recap,outro,post_credits,recap,season
+2026-12-19 07:39:36.267 Df Reaper[43551:1b457] (Foundation) ReaperDiag segments: intro 446-545, credits 3631
+2026-12-19 07:39:36.597 Df Reaper[43551:1b46d] (Foundation) ReaperDiag subtitle file: 16458 bytes, 584 cues
+2026-12-19 07:39:36.616 Df Reaper[43551:1b457] (Foundation) ReaperDiag captions: 584 cues
+2026-12-19 07:39:55.469 Df Reaper[43551:1b457] (Foundation) ReaperDiag caption on screen at 115 s
+2026-12-19 07:40:58.370 Df Reaper[45943:1ca8a] (Foundation) ReaperDiag source: HLS, 1080p HD
+2026-12-19 07:41:00.063 Df Reaper[45943:1ca8a] (Foundation) ReaperDiag extras: imdb true, captions true
+2026-12-19 07:41:00.797 Df Reaper[45943:1cbe9] (Foundation) ReaperDiag segments: HTTP 403 api.theintrodb.org
+2026-12-19 07:41:01.006 Df Reaper[45943:1cbe9] (Foundation) ReaperDiag subtitles search: 42 results
+2026-12-19 07:41:01.232 Df Reaper[45943:1ca8a] (Foundation) ReaperDiag item ready: 600 s
+2026-12-19 07:41:01.814 Df Reaper[45943:1caae] (Foundation) ReaperDiag segments: api.introdb.app keys episode,imdb_id,intro,is_movie,media_type,no_intro,no_outro,no_recap,outro,post_credits,recap,season
+2026-12-19 07:41:01.815 Df Reaper[45943:1ca8a] (Foundation) ReaperDiag segments: intro 446-545, credits 3631
+2026-12-19 07:41:02.099 Df Reaper[45943:1caac] (Foundation) ReaperDiag subtitle file: 16458 bytes, 584 cues
+2026-12-19 07:41:02.119 Df Reaper[45943:1ca8a] (Foundation) ReaperDiag captions: 584 cues
